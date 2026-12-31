@@ -5,7 +5,7 @@
 - Repository: <https://github.com/shuizhaoTZH/dsh-align-gate>
 - License: MIT (author `shuizhaoTZH`)
 - Distribution: GitHub only — **not published to npm**
-- Support scope: DSH `0.4.0-rc.2` only (verified on Windows x64); other DSH versions/platforms are unsupported for now
+- Support scope: verified on DSH `0.4.0-rc.2` (Windows x64); other DSH versions/platforms are not yet verified
 
 A DeepSeek Harness (DSH) Host plugin with an optional Web client UI. Before the agent starts a task, it restates the request on a native card and asks you to confirm it. When the material gate is off, confirming the restatement **auto-releases the task** (no second start-confirmation card). Structured question cards are used only for real decision points; when the material gate is on, materials are checked first. Directions/workflows (including hard read-only `review` and custom presets), scheduled-session exemption, `/align` controls and usage statistics are supported.
 
@@ -68,7 +68,7 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 
 ### Requirements
 
-- DSH **`0.4.0-rc.2`** only (verified on Windows x64)
+- DSH **`0.4.0-rc.2`** (verified on Windows x64; other versions/platforms not yet verified)
 - Node.js `>=22`
 
 ### Install steps
@@ -297,7 +297,7 @@ Edit the `align-gate` row config in `cordis.patch.yml` or use the plugin detail/
 
 - UI labels are currently Chinese only and do not follow DSH locale
 - Very narrow sidebars with large fonts may still crowd the toolbar; fixed menus close on short viewports/scroll
-- Client controls need the Web client and `conversation.input.right` slot; only DSH `0.4.0-rc.2` (Windows x64) is supported and verified; other versions/platforms are not tested or promised
+- Client controls need the Web client and `conversation.input.right` slot; verified on DSH `0.4.0-rc.2` (Windows x64); other versions/platforms are not yet verified
 - Local `link:` installs need `pnpm install` in the plugin directory; installing from this repository via the plugin manager follows the plugin manager's dependency flow
 
 ### Custom presets and data
@@ -345,5 +345,5 @@ node test/flow.test.mjs
 - License: MIT (author `shuizhaoTZH`)
 - Repository: <https://github.com/shuizhaoTZH/dsh-align-gate>
 - Distribution: GitHub only — **not published to npm** (`private: true` stays set)
-- Support scope: DSH `0.4.0-rc.2` only; no compatibility promise for other versions/platforms
+- Support scope: verified on DSH `0.4.0-rc.2`; other versions/platforms are not yet verified
 - No custom icon; DSH default plugin artwork is used

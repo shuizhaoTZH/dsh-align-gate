@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.1
+
+- Adjust DSH version/platform wording from “not supported/unsupported” to “not yet verified” in both READMEs and the English detail document; the only verified target remains DSH `0.4.0-rc.2` on Windows x64.
+
 ## 0.14.0
 
 - Revert the public name to `dsh-align-gate` / `align-gate`: package name, Cordis row id/name (`align-gate` / `dsh-align-gate`), exported plugin name, client module id, slot id, routes (`/dsh-align-gate/*`), auth header (`x-dsh-align-gate`), question id (`align-gate`), style/log/effect labels, docs and tests. The command remains `/align`; repository URLs point to `https://github.com/shuizhaoTZH/dsh-align-gate`.
