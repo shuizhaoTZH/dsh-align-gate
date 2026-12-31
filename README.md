@@ -11,6 +11,12 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 
 插件自身**不调用任何模型**；所有交互都是状态机 + DSH 原生卡片。
 
+## 界面预览
+
+| 方向菜单（含 Logisim / 实验分组子菜单） | 工作方式菜单 |
+| --- | --- |
+| ![方向菜单](docs/images/direction-menu.png) | ![工作方式菜单](docs/images/workflow-menu.png) |
+
 ## 功能
 
 ### 开工前对齐

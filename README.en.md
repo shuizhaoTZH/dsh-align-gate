@@ -11,6 +11,12 @@ A DeepSeek Harness (DSH) Host plugin with an optional Web client UI. Before the 
 
 The plugin never calls a model itself. Everything is a deterministic state machine using DSH native cards and tools.
 
+## Preview
+
+| Direction menu (with grouped Logisim / experiment submenus) | Workflow menu |
+| --- | --- |
+| ![Direction menu](docs/images/direction-menu.png) | ![Workflow menu](docs/images/workflow-menu.png) |
+
 ## Install
 
 Requirements: DSH **`0.4.0-rc.2`** only (verified on Windows x64) and Node.js `>=22`.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.3
+
+- Add screenshot previews of the Direction menu (with grouped submenus) and Workflow menu to both READMEs under `docs/images/`.
+
 ## 0.13.2
 
 - Restructure the README “Features / 功能” section into scannable subsections: align-before-work, directions and workflows, gates and safety, materials and questions, UI and state, token statistics. Shorten dense bullets and link to detailed sections instead of duplicating field/UI details. Update the English README the same way.
