@@ -5,7 +5,7 @@
 - 仓库：<https://github.com/shuizhaoTZH/dsh-align-gate>
 - 许可：MIT（作者 `shuizhaoTZH`）
 - 分发：仅通过 GitHub 安装，**暂不发布 npm**
-- 支持范围：已验证 DSH `0.4.0-rc.2`（Windows x64）；其它 DSH 版本或平台暂未验证
+- 支持范围：已验证 DSH `0.4.0-rc.2`（Windows x64）；`engines.dsh` 允许 `>=0.4.0-rc.2` 尝试安装，但其它 DSH 版本或平台暂未验证
 
 DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先让 agent 用原生卡片**复述需求**并请你确认；材料门禁关闭时确认即**自动放行**，不再重复弹开工确认；只有真正存在决策点时才弹选择题；材料门禁开启时先检查开工材料。支持方向/工作方式（含“只评审”硬只读与自定义预设）、定时会话自动豁免、以及 `/align` 状态与用量统计。适合希望“目标明确、少返工”的场景，同时尽量节省 token。
 
@@ -68,7 +68,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 
 ### 要求
 
-- DSH **`0.4.0-rc.2`**（已验证该版本；其它版本/平台暂未验证）
+- DSH **`0.4.0-rc.2`**（已验证；`engines.dsh` 允许 `>=0.4.0-rc.2` 尝试安装其它版本，但暂未验证）
 - Node.js `>=22`
 
 ### 安装方式
@@ -297,7 +297,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 
 - 客户端文案目前仅中文，不跟随 DSH 界面语言自动切换
 - 极窄侧栏配合超大字体时工具栏仍可能拥挤；菜单固定定位向上弹出，视口很矮或滚动时可能关闭
-- 客户端控件需要 Web 客户端与 `conversation.input.right` 插槽；目前验证 DSH `0.4.0-rc.2`（Windows x64），其它 DSH 版本或平台暂未验证
+- 客户端控件需要 Web 客户端与 `conversation.input.right` 插槽；目前验证 DSH `0.4.0-rc.2`（Windows x64）；其它 DSH 版本可尝试安装但暂未验证
 - 本地以 `link:` 安装时需要先在插件目录执行 `pnpm install`；用插件管理器从本仓库安装时按插件管理器的依赖流程处理
 
 ### 自定义与数据
@@ -345,5 +345,5 @@ node test/flow.test.mjs
 - 许可：MIT（作者 `shuizhaoTZH`）
 - 仓库：<https://github.com/shuizhaoTZH/dsh-align-gate>
 - 分发：仅通过 GitHub 安装，**暂不发布 npm**（保持 `private: true`）
-- 支持范围：已验证 DSH `0.4.0-rc.2`；其它版本或平台暂未验证
+- 支持范围：已验证 DSH `0.4.0-rc.2`；其它版本可尝试安装但暂未验证
 - 无自定义图标，使用 DSH 默认插件图标

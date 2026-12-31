@@ -81,4 +81,5 @@
 - 材料门禁是流程门禁：引擎在模型调用 `align_materials` 后锁工具，不能自动检测材料是否足够或真伪。
 - `review` 为硬只读；`lean`/`consolidate`/`single` 的交付纪律是提示词/验收标准层面的软约束，模型仍可能提前写文档或漏记变更。
 - 子会话（subagent）免对齐门禁、不能向用户弹卡，但**不免 `review` 只读门禁**（只读白名单在豁免判断前执行）。定时任务交付（`source.kind = "schedule"`）在对齐开启时自动豁免对齐门禁（可由 `exemptSchedule` 关闭），不免 `review`；如果某个自动化来源不使用 `source.kind = "schedule"`，仍需把它的 origin 加入 `exemptOrigins`。`review` 独立白名单不读取 `preAlignTools`，因此不会因为配置里加入写工具而放宽。
+- DSH 版本：已验证 DSH `0.4.0-rc.2`（Windows x64）；`engines.dsh` 允许 `>=0.4.0-rc.2` 尝试安装，其它版本/平台暂未验证。
 - 状态（版本 2：会话模式、方向、方式、材料覆盖、统计、usage 回退、持久需求卡、最近一次门禁用量、`scheduleExempt` 运行时标记）保存在 `$DSH_HOME/dsh-align-gate/state.json`，自定义方向/工作方式保存在同目录 `presets.json`；会话键使用 null 原型映射，`__proto__` 等 id 只作为自有键存储。从 `dsh-preflight` 版本迁回时，若 `$DSH_HOME/dsh-preflight` 中的 `state.json` / `presets.json` 比当前目录文件更新，会复制覆盖旧文件（旧备份不会覆盖新状态；旧目录留作备份）；显式配置了其它 `storageDir` 的不迁移。重启后已放行状态失效，需要重新确认（fail-closed），但需求卡、自定义预设和未结束的定时豁免标记仍在。旧版本状态会迁移，旧 `defaultMode` 与配置默认不一致时保留旧值作为覆盖。读取 POST 正文时先收集 Buffer 再统一按 UTF-8 解码，避免多字节字符跨 chunk 被截断。

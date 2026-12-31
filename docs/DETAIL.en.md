@@ -66,4 +66,4 @@ The next real `source.kind === 'user'` message clears the flag and re-evaluates/
 - `lean` / `consolidate` / `single` discipline is prompt-level; only `review` is hard read-only.
 - Card upload is unavailable (native cards only return choices/custom text).
 - Client labels are Chinese only; very narrow toolbars/large fonts may still be crowded; fixed menus close on scroll/resize.
-- DSH client UI is verified on `0.4.0-rc.2` / Windows x64; other DSH versions/platforms are not yet verified.
+- DSH client UI is verified on `0.4.0-rc.2` / Windows x64; `engines.dsh` allows `>=0.4.0-rc.2` so other versions may be installed, but other DSH versions/platforms are not yet verified.

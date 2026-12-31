@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.2
+
+- Broaden `engines.dsh` from `0.4.0-rc.2` to `>=0.4.0-rc.2` so other/newer DSH versions may attempt installation; docs state only DSH `0.4.0-rc.2` (Windows x64) is verified and other versions/platforms are not yet verified.
+
 ## 0.14.1
 
 - Adjust DSH version/platform wording from “not supported/unsupported” to “not yet verified” in both READMEs and the English detail document; the only verified target remains DSH `0.4.0-rc.2` on Windows x64.
