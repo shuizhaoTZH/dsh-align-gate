@@ -1,4 +1,4 @@
-# Preflight (dsh-preflight)
+# Align gate (dsh-align-gate)
 
 [中文版](DETAIL.md)
 
@@ -22,18 +22,18 @@ Align before acting. The plugin is a DSH Host plugin; its optional Web client UI
   - Special values: `auto` (model suggests; requires alignment on), `none`
   - Legacy `lean-change` is migrated to `workflow: lean` with no direction; `/align template lean-change` remains an alias.
 - **Workflows** (independent): `standard` (default, no extra delivery discipline; lightest mode), `lean` (implement/verify first, docs updated once at the end), `consolidate` (change ledger per round, final consolidated authoritative document), `single` (one authoritative file, edited in place), `review` (hard read-only).
-- **Custom CRUD v1**: `templates.js` keeps a runtime custom registry merged into `templateIds`/`getTemplate`/`workflowIds`/`getWorkflow`; custom entries carry `custom: true`. Host loads/normalizes `$DSH_HOME/dsh-preflight/presets.json` at startup and writes atomically (`.tmp` + rename); invalid/conflicting entries are skipped. Direction fields: id, label, summary, cardLine, optional group, defaultMaterials (`label`/`reason`/status, max `maxMaterialItems`). Workflow fields: id, label, summary, line, optional `reviewOnly`. IDs are 2–32 lowercase slug chars starting with a letter; built-ins plus `auto`/`none`/`lean-change` are reserved; max 50 per kind. `align_restate` validates its template against the live registry, so new directions work immediately. Deleting a custom item clears session defaults and live task references but leaves historical cards. No import/export, standalone editor page, or rename on edit yet.
+- **Custom CRUD v1**: `templates.js` keeps a runtime custom registry merged into `templateIds`/`getTemplate`/`workflowIds`/`getWorkflow`; custom entries carry `custom: true`. Host loads/normalizes `$DSH_HOME/dsh-align-gate/presets.json` at startup and writes atomically (`.tmp` + rename); invalid/conflicting entries are skipped. Direction fields: id, label, summary, cardLine, optional group, defaultMaterials (`label`/`reason`/status, max `maxMaterialItems`). Workflow fields: id, label, summary, line, optional `reviewOnly`. IDs are 2–32 lowercase slug chars starting with a letter; built-ins plus `auto`/`none`/`lean-change` are reserved; max 50 per kind. `align_restate` validates its template against the live registry, so new directions work immediately. Deleting a custom item clears session defaults and live task references but leaves historical cards. No import/export, standalone editor page, or rename on edit yet.
 - When alignment is off: fixed directions and non-standard workflows are injected via `offTemplateText()` (summary + checklist / delivery line), without cards. `auto` is ignored while alignment is off. `review` still enforces the read-only gate.
 - Status text with alignment off + `review` shows the read-only interception instead of “not intercepted”.
 
 ## Client UI
 
-- `client.js` is a hand-written `__ModuleLoader__` bundle, no build step. It registers `conversation.input.right` (id `dsh-preflight-switch`, order 88).
+- `client.js` is a hand-written `__ModuleLoader__` bundle, no build step. It registers `conversation.input.right` (id `dsh-align-gate-switch`, order 88).
 - Left to right: custom compact **Direction** and **Workflow** pickers, then the segmented **Align** and **Materials** status/toggle. Menus show only the current short value; the direction menu groups Logisim and experiments as flyout submenus.
 - Menus and the custom-manager dialog are portaled to `document.body` (the composer seat's `will-change: transform` would otherwise make fixed overlays anchor to the seat instead of the viewport) and use fixed coordinates from the trigger's `getBoundingClientRect()`. Outside click / Esc / resize / scroll dismiss menus. Opening a menu focuses its first item; ↑/↓ move between items; Esc closes a submenu first, then the menu, returning focus.
 - “Manage custom…” in either menu opens the CRUD dialog (portal, `z-index` above menus): tabs for Direction/Workflow, custom list with edit/delete (delete asks for browser confirmation), and form fields. Errors from server validation are shown inline; Esc/backdrop closes when not busy; key events stop propagation so composer shortcuts do not fire.
-- Writes call authenticated same-origin routes: `POST /dsh-preflight/toggle` (`{sessionId,target}`), `/template` (`{sessionId,template}`), `/workflow` (`{sessionId,workflow}`), `/presets/save` and `/presets/delete`. Draft, reference chips and attachments are never read or rewritten.
-- Read-only state route: `GET /dsh-preflight/state?sessionId=...` (`cache-control: no-store`), polled about every 2.5 s; after clicks it also refreshes at 250/800/1600 ms. Switching `sessionId` clears delayed timers and validates async responses.
+- Writes call authenticated same-origin routes: `POST /dsh-align-gate/toggle` (`{sessionId,target}`), `/template` (`{sessionId,template}`), `/workflow` (`{sessionId,workflow}`), `/presets/save` and `/presets/delete`. Draft, reference chips and attachments are never read or rewritten.
+- Read-only state route: `GET /dsh-align-gate/state?sessionId=...` (`cache-control: no-store`), polled about every 2.5 s; after clicks it also refreshes at 250/800/1600 ms. Switching `sessionId` clears delayed timers and validates async responses.
 
 ## Scheduled-session auto-exemption
 
@@ -50,14 +50,14 @@ The next real `source.kind === 'user'` message clears the flag and re-evaluates/
 ## Engine gate and prompt section
 
 - `ctx.tools.guard()` denies side-effecting tools while locked; allowed tools are configured `preAlignTools` + align tools. `review` uses immutable `REVIEW_ONLY_TOOLS` (default read-only tools + align tools), checked before `exempt(agent)`, so configured write tools or subagent origin cannot widen it.
-- Prompt section (`preflight:protocol`, order configurable): returns empty for exempt subagent sessions, `offTemplateText()` for alignment off or schedule-exempt, otherwise `sectionText()`/short released prompt + persistent requirement card. Released prompt includes current workflow when non-standard or when it differs from the card snapshot.
+- Prompt section (`align-gate:protocol`, order configurable): returns empty for exempt subagent sessions, `offTemplateText()` for alignment off or schedule-exempt, otherwise `sectionText()`/short released prompt + persistent requirement card. Released prompt includes current workflow when non-standard or when it differs from the card snapshot.
 - Tool visibility uses per-Agent `agent.ctx.tools.restrict({deny})`: alignment off/exempt/schedule-exempt denies all `align_*`; alignment on + materials off hides only `align_materials`.
 
 ## Command / config / state
 
 - `/align [on|off|status|stats|standard|reset|default on|off|materials on|off|reset|status|area ...|workflow ...|template ...]`; `/align area` and `/align workflow` list custom entries and support `delete <id>` (built-ins rejected). New/edit custom items use the client manager.
 - Config schema: `defaultMode`, `materialsMode`, `maxQuestions`, `maxOptions`, `maxRevisions` (soft convergence hint), char limits, `maxMaterialItems`, `tokenEstimatePerChar`, `preAlignTools`, `exemptOrigins`, `exemptSchedule`, `sectionOrder`, `storageDir`.
-- State (version 2) is stored in `$DSH_HOME/dsh-preflight/state.json`: session mode, direction/workflow, material overrides/results, stats, usage fallback, persistent requirement card, last gate usage and `scheduleExempt`. Presets are in `presets.json`. On first use of the new default directory, missing files are copied from legacy `$DSH_HOME/dsh-align-gate` (never overwriting new files; old directory kept as backup); explicit `storageDir` overrides are not migrated. Session keys use a null-prototype map; `__proto__` ids remain own keys. After restart, released state is lost (fail-closed) but cards/presets and unfinished schedule exemption remain. Old states migrate; if the stored config default disagrees with current config, config wins. POST bodies are collected as Buffers and decoded once for safe multi-byte UTF-8.
+- State (version 2) is stored in `$DSH_HOME/dsh-align-gate/state.json`: session mode, direction/workflow, material overrides/results, stats, usage fallback, persistent requirement card, last gate usage and `scheduleExempt`. Presets are in `presets.json`. When migrating back from `dsh-preflight`, a newer `$DSH_HOME/dsh-preflight/state.json` or `presets.json` replaces the older file under `$DSH_HOME/dsh-align-gate` (stale backups never overwrite newer state; old directory kept as backup); explicit `storageDir` overrides are not migrated. Session keys use a null-prototype map; `__proto__` ids remain own keys. After restart, released state is lost (fail-closed) but cards/presets and unfinished schedule exemption remain. Old states migrate; if the stored config default disagrees with current config, config wins. POST bodies are collected as Buffers and decoded once for safe multi-byte UTF-8.
 
 ## Known limitations
 

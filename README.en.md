@@ -1,8 +1,8 @@
-# dsh-preflight (Preflight — align, prepare, proceed)
+# dsh-align-gate (align before work)
 
 [中文 README](README.md)
 
-- Repository: <https://github.com/shuizhaoTZH/dsh-preflight>
+- Repository: <https://github.com/shuizhaoTZH/dsh-align-gate>
 - License: MIT (author `shuizhaoTZH`)
 - Distribution: GitHub only — **not published to npm**
 - Support scope: DSH `0.4.0-rc.2` only (verified on Windows x64); other DSH versions/platforms are unsupported for now
@@ -36,7 +36,7 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 - Directions and workflows are independent and freely combinable; set them via the composer menus or `/align area` and `/align workflow`.
 - **Directions** (`template` field): experiments (report / design / design+report), Logisim digital circuits (MIPS CPU / timer / memory / general logic), software/plugins, drawings/engineering; plus “model suggests” and “no direction”. Each adds a short checklist and default material list.
 - **Workflows**: `standard` (default, no extra delivery discipline), `lean` (docs updated once at the end), `consolidate` (final consolidation of multi-round changes), `single` (one authoritative version only), `review` (hard read-only). `standard` is the light default; `review` is the read-only heavy mode.
-- **Custom presets**: “Manage custom…” in each menu opens a dialog to create/edit/delete custom directions and workflows; built-ins are read-only. Custom presets live in `$DSH_HOME/dsh-preflight/presets.json`, are shared across sessions, and survive restarts. See [Known limitations](#known-limitations) for fields and v1 limits.
+- **Custom presets**: “Manage custom…” in each menu opens a dialog to create/edit/delete custom directions and workflows; built-ins are read-only. Custom presets live in `$DSH_HOME/dsh-align-gate/presets.json`, are shared across sessions, and survive restarts. See [Known limitations](#known-limitations) for fields and v1 limits.
 
 ### Gates and safety
 
@@ -73,9 +73,9 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 
 ### Install steps
 
-1. Clone: `git clone https://github.com/shuizhaoTZH/dsh-preflight.git`
+1. Clone: `git clone https://github.com/shuizhaoTZH/dsh-align-gate.git`
 2. Run `pnpm install` in the directory (local `link:` installs need `@deepseek-ai/schemastery` and its dependencies)
-3. Add this directory in the DSH plugin manager, or use the local-bundle flow supported by your DSH version; `cordis.patch.yml` inserts the `preflight` row
+3. Add this directory in the DSH plugin manager, or use the local-bundle flow supported by your DSH version; `cordis.patch.yml` inserts the `align-gate` row
 4. Alternatively install this GitHub repository through the DSH plugin manager (no npm package is provided)
 
 ### Defaults
@@ -180,15 +180,15 @@ States:
 
 | Action | Method and path | Body |
 | --- | --- | --- |
-| Toggle alignment/materials | `POST /dsh-preflight/toggle` | `{sessionId, target: "align"\|"materials"}` |
-| Select direction | `POST /dsh-preflight/template` | `{sessionId, template: "<id>"\|"auto"\|"none"}` |
-| Select workflow | `POST /dsh-preflight/workflow` | `{sessionId, workflow: "standard"\|"lean"\|"consolidate"\|"single"\|"review"}` |
-| Save/delete custom preset | `POST /dsh-preflight/presets/save`, `POST /dsh-preflight/presets/delete` | `{sessionId, kind, preset}` / `{sessionId, kind, id}` |
+| Toggle alignment/materials | `POST /dsh-align-gate/toggle` | `{sessionId, target: "align"\|"materials"}` |
+| Select direction | `POST /dsh-align-gate/template` | `{sessionId, template: "<id>"\|"auto"\|"none"}` |
+| Select workflow | `POST /dsh-align-gate/workflow` | `{sessionId, workflow: "standard"\|"lean"\|"consolidate"\|"single"\|"review"}` |
+| Save/delete custom preset | `POST /dsh-align-gate/presets/save`, `POST /dsh-align-gate/presets/delete` | `{sessionId, kind, preset}` / `{sessionId, kind, id}` |
 
 All write routes:
 
 - Use DSH default Web auth (not anonymous)
-- Require `content-type: application/json` and `x-dsh-preflight: 1` (blocks cross-site form calls)
+- Require `content-type: application/json` and `x-dsh-align-gate: 1` (blocks cross-site form calls)
 - Enforce an 8 KiB body limit, `sessionId` length, and parameter/ID validation
 - Do not change state on failure; never read/write the composer draft, references or attachments
 
@@ -209,7 +209,7 @@ When alignment is off:
 
 #### State route
 
-`GET /dsh-preflight/state?sessionId=...` is read-only and polled about every 2.5 s. It returns non-sensitive fields:
+`GET /dsh-align-gate/state?sessionId=...` is read-only and polled about every 2.5 s. It returns non-sensitive fields:
 
 - Mode/phase: `mode`, `materialsMode`, `phase` (`off|waiting|restated|open|materials|exempt`), `gateOpen`, `restated`, `pending` (`pre|mid|null`), `scheduleExempt`
 - Selection: `template` (direction id / `auto` / null), `templates` (summary, `group`, `custom`; custom entries also include `cardLine` and `defaultMaterials`)
@@ -228,7 +228,7 @@ No conversation, material or card text is returned. Controls are disabled withou
 
 ## Configuration
 
-Edit the `preflight` row config in `cordis.patch.yml` or use the plugin detail/config editor.
+Edit the `align-gate` row config in `cordis.patch.yml` or use the plugin detail/config editor.
 
 ### Basics and storage
 
@@ -237,7 +237,7 @@ Edit the `preflight` row config in `cordis.patch.yml` or use the plugin detail/c
 | `defaultMode` | `on` | Global alignment default; config-editor changes win after reload; `/align default` is a runtime override until the config default changes again |
 | `materialsMode` | `off` | Material gate default (session `/align materials` overrides) |
 | `sectionOrder` | `10420` | Prompt section order |
-| `storageDir` | `$DSH_HOME/dsh-preflight` | State directory |
+| `storageDir` | `$DSH_HOME/dsh-align-gate` | State directory |
 | `tokenEstimatePerChar` | `0.7` | Plugin injection estimate coefficient (tokens/char), not provider billing |
 
 ### Questions and length limits
@@ -323,18 +323,18 @@ node test/flow.test.mjs
 
 ### Local state
 
-- Session state: `$DSH_HOME/dsh-preflight/state.json`
+- Session state: `$DSH_HOME/dsh-align-gate/state.json`
   - Stores session mode, direction/workflow, material results, statistics, last gate usage and `scheduleExempt`
   - Also stores the **compressed requirement card text** (goal, deliverables, boundaries, acceptance)
-- Custom presets: `$DSH_HOME/dsh-preflight/presets.json`
-- Upgrade migration: missing `state.json` / `presets.json` are copied once from legacy `$DSH_HOME/dsh-align-gate`; existing new files are never overwritten and the old directory is kept as a backup
+- Custom presets: `$DSH_HOME/dsh-align-gate/presets.json`
+- Migration from `dsh-preflight`: when `$DSH_HOME/dsh-preflight/state.json` or `presets.json` is newer than the file under `$DSH_HOME/dsh-align-gate`, it is copied over (stale backups never overwrite newer state); the old directory is kept as a backup
 - Delete both files to reset local state
 
 ### Network and permissions
 
 - The client only GETs the same-origin state route and POSTs the same-origin toggle/template/workflow/presets routes; no external calls, telemetry or API keys
 - POSTs do not carry drafts, references, attachments or conversation content; the composer is never read/written
-- Write routes use DSH Web auth (not anonymous), JSON content type, `x-dsh-preflight: 1`, an 8 KiB body limit and parameter/ID validation
+- Write routes use DSH Web auth (not anonymous), JSON content type, `x-dsh-align-gate: 1`, an 8 KiB body limit and parameter/ID validation
 - Session state keys use a null-prototype map; `__proto__`-style ids remain own keys
 - Tool gating is enforced by Host `ctx.tools.guard()`; `review` uses an independent allowlist and client buttons are not an authorization boundary
 
@@ -343,7 +343,7 @@ node test/flow.test.mjs
 - Runtime dependency `@deepseek-ai/schemastery` is declared in `dependencies`; lockfile is provided; `node_modules` is not committed
 - `client.js` is loadable module source, not bundled/minified output
 - License: MIT (author `shuizhaoTZH`)
-- Repository: <https://github.com/shuizhaoTZH/dsh-preflight>
+- Repository: <https://github.com/shuizhaoTZH/dsh-align-gate>
 - Distribution: GitHub only — **not published to npm** (`private: true` stays set)
 - Support scope: DSH `0.4.0-rc.2` only; no compatibility promise for other versions/platforms
 - No custom icon; DSH default plugin artwork is used

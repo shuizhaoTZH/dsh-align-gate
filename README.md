@@ -1,8 +1,8 @@
-# dsh-preflight（Preflight：开工前对齐与门禁）
+# dsh-align-gate（先对齐再开工）
 
 [English README](README.en.md)
 
-- 仓库：<https://github.com/shuizhaoTZH/dsh-preflight>
+- 仓库：<https://github.com/shuizhaoTZH/dsh-align-gate>
 - 许可：MIT（作者 `shuizhaoTZH`）
 - 分发：仅通过 GitHub 安装，**暂不发布 npm**
 - 支持范围：仅 DSH `0.4.0-rc.2`（Windows x64 已验证）；其它 DSH 版本或平台暂不支持
@@ -36,7 +36,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 - 方向和方式相互独立，可自由组合；通过输入框旁菜单或 `/align area`、`/align workflow` 设置。
 - **方向**（`template` 字段）：内置实验（报告/设计/设计+报告）、Logisim 数字电路（MIPS CPU/码表计时器/存储器/通用逻辑）、软件/插件/程序、图纸/工程；另有“由模型建议”和“不指定方向”。每个方向附带简短检查点和默认材料清单。
 - **工作方式**：`standard` 默认（不启用工作方式）、`lean` 轻量修改（最后补文档）、`consolidate` 最终汇编（多轮合并）、`single` 单版交付（只留一个版本）、`review` 只评审（不改文件）。`standard` 是默认轻量模式；`review` 才是只读重模式。
-- **自定义预设**：从菜单“管理自定义…”打开弹窗，可新增、编辑、删除自定义方向与工作方式；内置项只读。自定义预设保存在 `$DSH_HOME/dsh-preflight/presets.json`，所有会话共享、重启保留。字段与第一版限制见[已知限制](#已知限制)。
+- **自定义预设**：从菜单“管理自定义…”打开弹窗，可新增、编辑、删除自定义方向与工作方式；内置项只读。自定义预设保存在 `$DSH_HOME/dsh-align-gate/presets.json`，所有会话共享、重启保留。字段与第一版限制见[已知限制](#已知限制)。
 
 ### 门禁与安全
 
@@ -73,9 +73,9 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 
 ### 安装方式
 
-1. 克隆仓库：`git clone https://github.com/shuizhaoTZH/dsh-preflight.git`
+1. 克隆仓库：`git clone https://github.com/shuizhaoTZH/dsh-align-gate.git`
 2. 进入目录执行 `pnpm install`（本地 `link:` 安装需要 `@deepseek-ai/schemastery` 等依赖）
-3. 在 DSH 插件管理器中添加本目录，或按当前 DSH 版本支持的本地 bundle 流程接入；`cordis.patch.yml` 会插入 `preflight` 行
+3. 在 DSH 插件管理器中添加本目录，或按当前 DSH 版本支持的本地 bundle 流程接入；`cordis.patch.yml` 会插入 `align-gate` 行
 4. 也可以通过 DSH 插件管理器直接安装本 GitHub 仓库（暂不提供 npm 包）
 
 ### 默认行为
@@ -180,15 +180,15 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 
 | 操作 | 方法与路径 | 请求体 |
 | --- | --- | --- |
-| 切换对齐/材料 | `POST /dsh-preflight/toggle` | `{sessionId, target: "align"\|"materials"}` |
-| 选择方向 | `POST /dsh-preflight/template` | `{sessionId, template: "<id>"\|"auto"\|"none"}` |
-| 选择工作方式 | `POST /dsh-preflight/workflow` | `{sessionId, workflow: "standard"\|"lean"\|"consolidate"\|"single"\|"review"}` |
-| 保存/删除自定义预设 | `POST /dsh-preflight/presets/save`、`POST /dsh-preflight/presets/delete` | `{sessionId, kind, preset}` / `{sessionId, kind, id}` |
+| 切换对齐/材料 | `POST /dsh-align-gate/toggle` | `{sessionId, target: "align"\|"materials"}` |
+| 选择方向 | `POST /dsh-align-gate/template` | `{sessionId, template: "<id>"\|"auto"\|"none"}` |
+| 选择工作方式 | `POST /dsh-align-gate/workflow` | `{sessionId, workflow: "standard"\|"lean"\|"consolidate"\|"single"\|"review"}` |
+| 保存/删除自定义预设 | `POST /dsh-align-gate/presets/save`、`POST /dsh-align-gate/presets/delete` | `{sessionId, kind, preset}` / `{sessionId, kind, id}` |
 
 所有写入接口：
 
 - 沿用 DSH 默认 Web 鉴权（非 anonymous）
-- 要求 `content-type: application/json` 和 `x-dsh-preflight: 1` 自定义头（防止跨站表单直接调用）
+- 要求 `content-type: application/json` 和 `x-dsh-align-gate: 1` 自定义头（防止跨站表单直接调用）
 - 限制正文 8 KiB、`sessionId` 长度，并校验参数/ID
 - 失败时不改变状态；不读写 composer，不会清空草稿或丢引用/附件
 
@@ -209,7 +209,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 
 #### 状态接口
 
-`GET /dsh-preflight/state?sessionId=...` 为只读接口，约 2.5 秒轮询。返回以下非敏感字段：
+`GET /dsh-align-gate/state?sessionId=...` 为只读接口，约 2.5 秒轮询。返回以下非敏感字段：
 
 - 模式/阶段：`mode`、`materialsMode`、`phase`（`off|waiting|restated|open|materials|exempt`）、`gateOpen`、`restated`、`pending`（`pre|mid|null`）、`scheduleExempt`
 - 选择：`template`（方向 id / `auto` / null）、`templates`（含 summary、`group`、`custom`；自定义项额外含 `cardLine` 与 `defaultMaterials`）
@@ -228,7 +228,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 
 ## 配置
 
-`cordis.patch.yml` 的 `preflight` 行 config，或插件详情页可编辑。
+`cordis.patch.yml` 的 `align-gate` 行 config，或插件详情页可编辑。
 
 ### 基础与存储
 
@@ -237,7 +237,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 | `defaultMode` | `on` | 全局对齐默认；配置编辑器改动在重载后优先生效，`/align default` 是运行时覆盖，直到配置默认再次改变 |
 | `materialsMode` | `off` | 材料门禁默认开关（会话可用 `/align materials` 覆盖） |
 | `sectionOrder` | `10420` | 提示词段顺序 |
-| `storageDir` | `$DSH_HOME/dsh-preflight` | 状态文件目录 |
+| `storageDir` | `$DSH_HOME/dsh-align-gate` | 状态文件目录 |
 | `tokenEstimatePerChar` | `0.7` | 插件注入估算系数（token/字），不是 provider 计费 |
 
 ### 问题与长度上限
@@ -323,18 +323,18 @@ node test/flow.test.mjs
 
 ### 本地状态
 
-- 会话状态：`$DSH_HOME/dsh-preflight/state.json`
+- 会话状态：`$DSH_HOME/dsh-align-gate/state.json`
   - 保存会话模式、方向/方式、材料结果、统计、最近一次门禁用量、`scheduleExempt` 标记
   - 还保存**压缩后的需求卡文本**（目标、交付物、范围边界、验收标准）
-- 自定义预设：`$DSH_HOME/dsh-preflight/presets.json`
-- 从旧版升级：旧目录 `$DSH_HOME/dsh-align-gate` 中的 `state.json` / `presets.json` 会在新目录缺失时一次性复制；不覆盖已有文件，旧目录保留为备份
+- 自定义预设：`$DSH_HOME/dsh-align-gate/presets.json`
+- 从 `dsh-preflight` 版本迁回：`$DSH_HOME/dsh-preflight` 中的 `state.json` / `presets.json` 若比 `$DSH_HOME/dsh-align-gate` 中的更新，会自动复制到后者（较旧的备份不会覆盖新状态）；旧目录保留为备份
 - 删除上述两个文件即可重置本地状态
 
 ### 网络与权限
 
 - 客户端只向同源状态路由发 GET、向同源 toggle/template/workflow/presets 路由发 POST；不向外部发送数据，不带遥测，不需要 API Key
 - POST 不携带草稿、引用、附件或对话内容；不读写 composer
-- 写路由使用 DSH Web 鉴权（非 anonymous）、JSON content-type、`x-dsh-preflight: 1`、8 KiB 正文上限和参数/ID 校验
+- 写路由使用 DSH Web 鉴权（非 anonymous）、JSON content-type、`x-dsh-align-gate: 1`、8 KiB 正文上限和参数/ID 校验
 - 会话状态键使用 null 原型存储，`__proto__` 等 id 只作为自有键
 - 工具执行门禁由 Host `ctx.tools.guard()` 负责；`review` 使用独立只读白名单，客户端按钮不是授权边界
 
@@ -343,7 +343,7 @@ node test/flow.test.mjs
 - 运行时依赖：`@deepseek-ai/schemastery`（已声明在 `dependencies`）；锁文件已提供；`node_modules` 不入库
 - `client.js` 是可直接加载的模块格式源码，不含压缩/生成物
 - 许可：MIT（作者 `shuizhaoTZH`）
-- 仓库：<https://github.com/shuizhaoTZH/dsh-preflight>
+- 仓库：<https://github.com/shuizhaoTZH/dsh-align-gate>
 - 分发：仅通过 GitHub 安装，**暂不发布 npm**（保持 `private: true`）
 - 支持范围：仅 DSH `0.4.0-rc.2`，不承诺其它版本或平台
 - 无自定义图标，使用 DSH 默认插件图标

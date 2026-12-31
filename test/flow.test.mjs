@@ -13,7 +13,7 @@ import {
 import { getTemplate, templateIds, getWorkflow } from '../templates.js'
 
 function makeHarness(options = {}) {
-  const dir = options.dir || fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-'))
+  const dir = options.dir || fs.mkdtempSync(path.join(os.tmpdir(), 'align-gate-'))
   const tools = new Map()
   const guards = []
   const asks = []
@@ -139,7 +139,7 @@ test('gate: locked until restate + gate confirmed; new message relocks; continua
   assert.equal(h.guard(TOOL_RESTATE), undefined)
 
   // prompt is the full protocol while waiting
-  assert.ok(h.section.text({ session: h.session }).startsWith('# 对齐模式（dsh-preflight'))
+  assert.ok(h.section.text({ session: h.session }).startsWith('# 对齐模式（dsh-align-gate'))
   const restate = h.tools.get(TOOL_RESTATE)
   const r1 = await restate.execute(restateArgs, h.exec())
   assert.equal(r1.status, 'started', 'confirmation auto-releases when there are no materials or questions to decide')
@@ -502,20 +502,20 @@ test('/align stats prefers provider usage from Session.snapshotEvents', async ()
 })
 
 test('state migration keeps a runtime default; a changed Config default wins on reload', async () => {
-  const dir1 = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-'))
+  const dir1 = fs.mkdtempSync(path.join(os.tmpdir(), 'align-gate-'))
   fs.writeFileSync(path.join(dir1, 'state.json'), JSON.stringify({ version: 1, defaultMode: 'off', sessions: {} }))
   const h1 = makeHarness({ dir: dir1, config: { defaultMode: 'on' } })
   const st1 = await h1.commands.get('align').handler({ agent: h1.agent, rawInput: 'status' })
   assert.match(st1.text, /对齐模式：关（全局默认）/)
 
-  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-'))
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'align-gate-'))
   fs.writeFileSync(path.join(dir2, 'state.json'), JSON.stringify({ version: 2, defaultMode: 'on', configDefaultMode: 'on', sessions: {} }))
   const h2 = makeHarness({ dir: dir2, config: { defaultMode: 'off' } })
   const st2 = await h2.commands.get('align').handler({ agent: h2.agent, rawInput: 'status' })
   assert.match(st2.text, /对齐模式：关（全局默认）/)
 
   // Legacy lean-change session template and card migrate to the lean workflow.
-  const dir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-'))
+  const dir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'align-gate-'))
   fs.writeFileSync(path.join(dir3, 'state.json'), JSON.stringify({
     version: 2,
     defaultMode: 'on',
@@ -540,7 +540,7 @@ test('state migration keeps a runtime default; a changed Config default wins on 
   assert.match(h3.section.text({ session: { id: 'old' } }), /\*\*工作方式\*\*：轻量修改（最后补文档）/)
 })
 
-test('GET /dsh-preflight/state returns a minimal switch snapshot and rejects bad requests', async () => {
+test('GET /dsh-align-gate/state returns a minimal switch snapshot and rejects bad requests', async () => {
   const answer = (req) => {
     const last = req.questions.at(-1)
     if (last.id === RESTATE_QUESTION_ID) return { answers: [{ id: RESTATE_QUESTION_ID, selected: [LABELS.direct] }] }
@@ -608,11 +608,11 @@ test('client bundle registers the composer status/switch slot', () => {
     },
   }
   const source = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
-  assert.match(source, /\/dsh-preflight\/toggle/)
-  assert.match(source, /\/dsh-preflight\/template/)
-  assert.match(source, /\/dsh-preflight\/workflow/)
-  assert.match(source, /\/dsh-preflight\/presets\/save/)
-  assert.match(source, /\/dsh-preflight\/presets\/delete/)
+  assert.match(source, /\/dsh-align-gate\/toggle/)
+  assert.match(source, /\/dsh-align-gate\/template/)
+  assert.match(source, /\/dsh-align-gate\/workflow/)
+  assert.match(source, /\/dsh-align-gate\/presets\/save/)
+  assert.match(source, /\/dsh-align-gate\/presets\/delete/)
   assert.match(source, /管理自定义/)
   assert.match(source, /dag-picker/)
   assert.match(source, /dag-submenu/)
@@ -630,7 +630,7 @@ test('client bundle registers the composer status/switch slot', () => {
   assert.equal(source.includes('--dsw-alias-label-on-brand'), false)
   new Function('window', source)(fakeWindow)
   assert.ok(registration)
-  assert.equal(registration.id, 'dsh-preflight')
+  assert.equal(registration.id, 'dsh-align-gate')
   const fakeReact = {
     createElement() {},
     useState() {},
@@ -659,12 +659,12 @@ test('client bundle registers the composer status/switch slot', () => {
   mod.apply(ctx)
   assert.equal(slots.length, 1)
   assert.equal(slots[0].def.name, 'conversation.input.right')
-  assert.equal(slots[0].def.id, 'dsh-preflight-switch')
+  assert.equal(slots[0].def.id, 'dsh-align-gate-switch')
   assert.equal(typeof slots[0].render, 'function')
   assert.equal(slots[0].render({ sessionId: 's1' }) === undefined, true)
 })
 
-test('POST /dsh-preflight/toggle switches modes without touching drafts and rejects unsafe requests', async () => {
+test('POST /dsh-align-gate/toggle switches modes without touching drafts and rejects unsafe requests', async () => {
   const h = makeHarness()
   const route = h.routes.find((entry) => entry.path === TOGGLE_ROUTE)
   assert.ok(route)
@@ -679,7 +679,7 @@ test('POST /dsh-preflight/toggle switches modes without touching drafts and reje
     const req = {
       method,
       url: TOGGLE_ROUTE,
-      headers: { 'content-type': 'application/json', 'x-dsh-preflight': '1', ...headers },
+      headers: { 'content-type': 'application/json', 'x-dsh-align-gate': '1', ...headers },
       async *[Symbol.asyncIterator]() {
         if (body !== undefined) yield Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))
       },
@@ -701,7 +701,7 @@ test('POST /dsh-preflight/toggle switches modes without touching drafts and reje
   const before = readSession()
   r = await call({ body: { sessionId: 's1', target: 'bogus' } })
   assert.equal(r.code, 400)
-  r = await call({ headers: { 'x-dsh-preflight': '' }, body: { sessionId: 's1', target: 'align' } })
+  r = await call({ headers: { 'x-dsh-align-gate': '' }, body: { sessionId: 's1', target: 'align' } })
   assert.equal(r.code, 403)
   r = await call({ headers: { 'content-type': 'text/plain' }, body: { sessionId: 's1', target: 'align' } })
   assert.equal(r.code, 415)
@@ -727,7 +727,7 @@ test('POST /dsh-preflight/toggle switches modes without touching drafts and reje
   assert.equal(readSession().materialsMode, 'off')
 })
 
-test('POST /dsh-preflight/template selects or clears the session default and rejects invalid input', async () => {
+test('POST /dsh-align-gate/template selects or clears the session default and rejects invalid input', async () => {
   const h = makeHarness()
   const route = h.routes.find((entry) => entry.path === TEMPLATE_ROUTE)
   assert.ok(route)
@@ -742,7 +742,7 @@ test('POST /dsh-preflight/template selects or clears the session default and rej
     const req = {
       method,
       url: TEMPLATE_ROUTE,
-      headers: { 'content-type': 'application/json', 'x-dsh-preflight': '1', ...headers },
+      headers: { 'content-type': 'application/json', 'x-dsh-align-gate': '1', ...headers },
       async *[Symbol.asyncIterator]() {
         if (body !== undefined) yield Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))
       },
@@ -772,7 +772,7 @@ test('POST /dsh-preflight/template selects or clears the session default and rej
   const before = readSession()
   r = await call({ body: { sessionId: 's1', template: 'not-a-template' } })
   assert.equal(r.code, 400)
-  r = await call({ headers: { 'x-dsh-preflight': '' }, body: { sessionId: 's1', template: 'none' } })
+  r = await call({ headers: { 'x-dsh-align-gate': '' }, body: { sessionId: 's1', template: 'none' } })
   assert.equal(r.code, 403)
   r = await call({ headers: { 'content-type': 'text/plain' }, body: { sessionId: 's1', template: 'none' } })
   assert.equal(r.code, 415)
@@ -884,7 +884,7 @@ test('fixed templates apply as a working style while alignment is off; auto wait
   assert.match(h.section.text({ session: h.session }), /由模型建议/)
 })
 
-test('POST /dsh-preflight/workflow sets an independent workflow; review-only is a hard read-only guard', async () => {
+test('POST /dsh-align-gate/workflow sets an independent workflow; review-only is a hard read-only guard', async () => {
   const h = makeHarness()
   const route = h.routes.find((entry) => entry.path === WORKFLOW_ROUTE)
   assert.ok(route)
@@ -899,7 +899,7 @@ test('POST /dsh-preflight/workflow sets an independent workflow; review-only is 
     const req = {
       method,
       url: WORKFLOW_ROUTE,
-      headers: { 'content-type': 'application/json', 'x-dsh-preflight': '1', ...headers },
+      headers: { 'content-type': 'application/json', 'x-dsh-align-gate': '1', ...headers },
       async *[Symbol.asyncIterator]() {
         if (body !== undefined) yield Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))
       },
@@ -1022,7 +1022,7 @@ test('POST body reading handles a multi-byte UTF-8 character split across stream
   const req = {
     method: 'POST',
     url: TEMPLATE_ROUTE,
-    headers: { 'content-type': 'application/json', 'x-dsh-preflight': '1', 'content-length': String(buf.length) },
+    headers: { 'content-type': 'application/json', 'x-dsh-align-gate': '1', 'content-length': String(buf.length) },
     async *[Symbol.asyncIterator]() {
       yield buf.subarray(0, at)
       yield buf.subarray(at)
@@ -1058,7 +1058,7 @@ test('custom preset CRUD: create/edit/delete areas and workflows, built-ins prot
     const req = {
       method: 'POST',
       url: routePath,
-      headers: { 'content-type': 'application/json', 'x-dsh-preflight': '1' },
+      headers: { 'content-type': 'application/json', 'x-dsh-align-gate': '1' },
       async *[Symbol.asyncIterator]() {
         if (body !== undefined) yield Buffer.from(JSON.stringify(body))
       },
@@ -1311,11 +1311,14 @@ test('material skip auto-releases without an extra start confirmation', async ()
   assert.equal((await start.execute({ summary: '再确认一次' }, h.exec())).status, 'already_open')
 })
 
-test('legacy state directory is copied once and never overwrites new files', () => {
-  const legacy = fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-legacy-'))
-  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-new-')), 'nested')
+test('legacy state directory migration prefers the newer file and never overwrites newer state', () => {
+  const legacy = fs.mkdtempSync(path.join(os.tmpdir(), 'align-gate-legacy-'))
+  const target = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'align-gate-new-')), 'nested')
   fs.writeFileSync(path.join(legacy, 'state.json'), '{"old":true}')
   fs.writeFileSync(path.join(legacy, 'presets.json'), '{"templates":[]}')
+  const oldTime = new Date('2025-01-01T00:00:00Z')
+  fs.utimesSync(path.join(legacy, 'state.json'), oldTime, oldTime)
+  fs.utimesSync(path.join(legacy, 'presets.json'), oldTime, oldTime)
   let copied = copyLegacyStorage(legacy, target)
   assert.deepEqual(copied.sort(), ['presets.json', 'state.json'])
   assert.equal(fs.readFileSync(path.join(target, 'state.json'), 'utf8'), '{"old":true}')
@@ -1323,4 +1326,11 @@ test('legacy state directory is copied once and never overwrites new files', () 
   copied = copyLegacyStorage(legacy, target)
   assert.deepEqual(copied, [])
   assert.equal(fs.readFileSync(path.join(target, 'state.json'), 'utf8'), '{"new":true}')
+  // A newer legacy file (e.g. written by the pre-rename plugin) replaces the older target.
+  fs.writeFileSync(path.join(legacy, 'state.json'), '{"newer-legacy":true}')
+  const newerTime = new Date(Date.now() + 60_000)
+  fs.utimesSync(path.join(legacy, 'state.json'), newerTime, newerTime)
+  copied = copyLegacyStorage(legacy, target)
+  assert.deepEqual(copied, ['state.json'])
+  assert.equal(fs.readFileSync(path.join(target, 'state.json'), 'utf8'), '{"newer-legacy":true}')
 })

@@ -1,6 +1,6 @@
-# dsh-preflight — 先对齐再开工
+# dsh-align-gate — 先对齐再开工
 # 该行由插件管理器安装到当前 profile；可在 profile 的 cordis.patch.yml 中按 id 覆盖 config。
 - insert:
-    - id: preflight
-      name: 'dsh-preflight'
+    - id: align-gate
+      name: 'dsh-align-gate'
       config: {}

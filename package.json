@@ -1,19 +1,19 @@
 {
-  "name": "dsh-preflight",
-  "version": "0.13.5",
+  "name": "dsh-align-gate",
+  "version": "0.14.0",
   "private": true,
   "license": "MIT",
   "author": "shuizhaoTZH",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/shuizhaoTZH/dsh-preflight.git"
+    "url": "git+https://github.com/shuizhaoTZH/dsh-align-gate.git"
   },
-  "homepage": "https://github.com/shuizhaoTZH/dsh-preflight#readme",
+  "homepage": "https://github.com/shuizhaoTZH/dsh-align-gate#readme",
   "bugs": {
-    "url": "https://github.com/shuizhaoTZH/dsh-preflight/issues"
+    "url": "https://github.com/shuizhaoTZH/dsh-align-gate/issues"
   },
   "type": "module",
-  "description": "Preflight（开工前对齐与门禁）：需求复述与自动放行、方向和内置/自定义工作方式、可选材料门禁、定时会话自动豁免、只评审硬只读、对齐用量统计；Host 插件，附带可选的 Web 客户端 UI。",
+  "description": "先对齐再开工：需求复述与自动放行、方向和内置/自定义工作方式、可选材料门禁、定时会话自动豁免、只评审硬只读、对齐用量统计；Host 插件，附带可选的 Web 客户端 UI。",
   "keywords": [
     "deepseek-harness",
     "dsh-plugin",

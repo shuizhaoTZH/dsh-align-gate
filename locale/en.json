@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Preflight",
+    "title": "Align gate",
     "description": "Restate a task and confirm it before acting. Confirmation auto-releases when materials are off; supports directions/workflows (including read-only review and custom presets), optional material checks, scheduled-session exemption, and /align controls and statistics.",
     "detail": "docs/DETAIL.en.md"
   }

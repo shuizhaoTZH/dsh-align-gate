@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0
+
+- Revert the public name to `dsh-align-gate` / `align-gate`: package name, Cordis row id/name (`align-gate` / `dsh-align-gate`), exported plugin name, client module id, slot id, routes (`/dsh-align-gate/*`), auth header (`x-dsh-align-gate`), question id (`align-gate`), style/log/effect labels, docs and tests. The command remains `/align`; repository URLs point to `https://github.com/shuizhaoTZH/dsh-align-gate`.
+- Default state directory returns to `$DSH_HOME/dsh-align-gate`. Migration from the temporary `dsh-preflight` directory is newer-wins: a newer `state.json`/`presets.json` replaces an older file; stale backups never overwrite newer state, and the old directory is kept as a backup.
+- English/Chinese titles revert to “先对齐再开工” / “Align gate”; tests updated (34/34 passing).
+
 ## 0.13.5
 
 - Add README previews for the restatement confirmation card and the options card, and replace the direction-menu screenshot with the tighter crop showing just the menu and trigger area.

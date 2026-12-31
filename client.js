@@ -1,5 +1,5 @@
 /**
- * dsh-preflight client half.
+ * dsh-align-gate client half.
  *
  * Hand-authored in the DSH client module-loader format (no build step). It
  * registers one entry in the composer's `conversation.input.right` list and
@@ -8,13 +8,13 @@
  * flyout submenus) and workflow. Only the current short value is rendered on
  * each trigger so the composer toolbar does not wrap.
  *
- * State comes from the host's read-only `/dsh-preflight/state` route (no
+ * State comes from the host's read-only `/dsh-align-gate/state` route (no
  * conversation text, card contents or files are exposed). Clicks call the
  * host's authenticated toggle/template/workflow/presets routes; the composer
  * draft, reference chips and attachments are never read, replaced or submitted.
  */
 window.__ModuleLoader__.load({
-  id: "dsh-preflight",
+  id: "dsh-align-gate",
   factory: (require) => {
     var module = { exports: {} };
     var exports = module.exports;
@@ -28,15 +28,15 @@ window.__ModuleLoader__.load({
     const createPortal = ReactDOM && typeof ReactDOM.createPortal === "function"
       ? ReactDOM.createPortal.bind(ReactDOM)
       : null;
-    const STATE_ROUTE = "/dsh-preflight/state";
-    const TOGGLE_ROUTE = "/dsh-preflight/toggle";
-    const TEMPLATE_ROUTE = "/dsh-preflight/template";
-    const WORKFLOW_ROUTE = "/dsh-preflight/workflow";
-    const PRESET_SAVE_ROUTE = "/dsh-preflight/presets/save";
-    const PRESET_DELETE_ROUTE = "/dsh-preflight/presets/delete";
+    const STATE_ROUTE = "/dsh-align-gate/state";
+    const TOGGLE_ROUTE = "/dsh-align-gate/toggle";
+    const TEMPLATE_ROUTE = "/dsh-align-gate/template";
+    const WORKFLOW_ROUTE = "/dsh-align-gate/workflow";
+    const PRESET_SAVE_ROUTE = "/dsh-align-gate/presets/save";
+    const PRESET_DELETE_ROUTE = "/dsh-align-gate/presets/delete";
     const POLL_MS = 2500;
     const CLICK_REFRESH_MS = [250, 800, 1600];
-    const STYLE_ATTR = "dsh-preflight";
+    const STYLE_ATTR = "dsh-align-gate";
 
     async function fetchState(sessionId, signal) {
       try {
@@ -58,7 +58,7 @@ window.__ModuleLoader__.load({
           method: "POST",
           headers: {
             "content-type": "application/json",
-            "x-dsh-preflight": "1",
+            "x-dsh-align-gate": "1",
           },
           body: JSON.stringify({ sessionId, target }),
         });
@@ -76,7 +76,7 @@ window.__ModuleLoader__.load({
           method: "POST",
           headers: {
             "content-type": "application/json",
-            "x-dsh-preflight": "1",
+            "x-dsh-align-gate": "1",
           },
           body: JSON.stringify({ sessionId, template }),
         });
@@ -94,7 +94,7 @@ window.__ModuleLoader__.load({
           method: "POST",
           headers: {
             "content-type": "application/json",
-            "x-dsh-preflight": "1",
+            "x-dsh-align-gate": "1",
           },
           body: JSON.stringify({ sessionId, workflow }),
         });
@@ -112,7 +112,7 @@ window.__ModuleLoader__.load({
           method: "POST",
           headers: {
             "content-type": "application/json",
-            "x-dsh-preflight": "1",
+            "x-dsh-align-gate": "1",
           },
           body: JSON.stringify({ sessionId, ...payload }),
         });
@@ -1235,10 +1235,10 @@ window.__ModuleLoader__.load({
         style.textContent = css;
         document.head.appendChild(style);
         return () => { style.remove(); };
-      }, "dsh-preflight: styles");
+      }, "dsh-align-gate: styles");
 
       if (ctx.slots === undefined) {
-        console.error("[dsh-preflight] no slots service; composer switch not registered");
+        console.error("[dsh-align-gate] no slots service; composer switch not registered");
         return;
       }
       ctx.effect(() => {
@@ -1246,16 +1246,16 @@ window.__ModuleLoader__.load({
           return ctx.slots.inject("conversation.input.right", function* () {
             yield ctx.slots.register({
               name: "conversation.input.right",
-              id: "dsh-preflight-switch",
+              id: "dsh-align-gate-switch",
               order: 88,
               inject: (sessionId) => ({ sessionId }),
             }, (slotProps) => React.createElement(AlignSwitch, slotProps));
           });
         } catch (error) {
-          console.error("[dsh-preflight] composer switch slot registration failed", error);
+          console.error("[dsh-align-gate] composer switch slot registration failed", error);
           return () => {};
         }
-      }, "dsh-preflight: composer switch");
+      }, "dsh-align-gate: composer switch");
     }
 
     exports.apply = apply;

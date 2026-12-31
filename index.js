@@ -1,5 +1,5 @@
 /**
- * dsh-preflight — “先对齐再开工” (host-only).
+ * dsh-align-gate — “先对齐再开工” (host-only).
  *
  * Flow for a task message in an enabled session:
  *   1. align_restate: structured restatement + native confirm card.
@@ -16,7 +16,7 @@
  * The plugin performs no model calls of its own. It is deterministic and
  * uses the native `ctx.userQuestions.ask()` card for every interaction.
  *
- * @module dsh-preflight
+ * @module dsh-align-gate
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -29,7 +29,7 @@ import {
 } from './templates.js'
 
 /** Cordis plugin name. */
-export const name = 'preflight'
+export const name = 'align-gate'
 
 /** Required host services. */
 export const inject = ['tools', 'systemPrompt', 'userQuestions', 'sessions', 'commands', 'agents']
@@ -41,14 +41,14 @@ export const TOOL_QUESTIONS = 'align_questions'
 export const TOOL_START = 'align_start'
 export const TOOL_MATERIALS = 'align_materials'
 export const RESTATE_QUESTION_ID = 'align-restate'
-export const GATE_QUESTION_ID = 'preflight-gate'
+export const GATE_QUESTION_ID = 'align-gate'
 export const MATERIALS_QUESTION_ID = 'align-materials'
-export const STATE_ROUTE = '/dsh-preflight/state'
-export const TOGGLE_ROUTE = '/dsh-preflight/toggle'
-export const TEMPLATE_ROUTE = '/dsh-preflight/template'
-export const WORKFLOW_ROUTE = '/dsh-preflight/workflow'
-export const PRESET_SAVE_ROUTE = '/dsh-preflight/presets/save'
-export const PRESET_DELETE_ROUTE = '/dsh-preflight/presets/delete'
+export const STATE_ROUTE = '/dsh-align-gate/state'
+export const TOGGLE_ROUTE = '/dsh-align-gate/toggle'
+export const TEMPLATE_ROUTE = '/dsh-align-gate/template'
+export const WORKFLOW_ROUTE = '/dsh-align-gate/workflow'
+export const PRESET_SAVE_ROUTE = '/dsh-align-gate/presets/save'
+export const PRESET_DELETE_ROUTE = '/dsh-align-gate/presets/delete'
 
 const PRESET_ID_RE = /^[a-z][a-z0-9-]{1,31}$/
 const MAX_CUSTOM_PRESETS = 50
@@ -124,7 +124,7 @@ export const Config = z.object({
   sectionOrder: z.number().step(1).default(10420)
     .description('系统提示段的排序值。'),
   storageDir: z.string().default('')
-    .description('状态文件目录；留空使用 $DSH_HOME/dsh-preflight。'),
+    .description('状态文件目录；留空使用 $DSH_HOME/dsh-align-gate。'),
 })
 
 const RECOMMENDED_RE = /\s*(?:\((?:recommended|推荐)\)|（(?:recommended|推荐)）)\s*$/i
@@ -166,7 +166,7 @@ export function resolveConfig(config = {}) {
     exemptSchedule: c.exemptSchedule !== false,
     storageDir: typeof c.storageDir === 'string' && c.storageDir.trim().length > 0
       ? path.resolve(c.storageDir.trim())
-      : path.join(DSH_HOME, 'dsh-preflight'),
+      : path.join(DSH_HOME, 'dsh-align-gate'),
   }
 }
 
@@ -176,9 +176,10 @@ export function cleanLabel(label) {
 }
 
 /**
- * One-time copy from the pre-rename default state directory
- * (`$DSH_HOME/dsh-align-gate`) to `$DSH_HOME/dsh-preflight`. Existing new
- * files are never overwritten; the old directory is left as a backup.
+ * One-time/newer-wins copy from the temporary pre-rename default directory
+ * (`$DSH_HOME/dsh-preflight`) to `$DSH_HOME/dsh-align-gate`. A destination
+ * file is only replaced when the legacy file is newer, so a stale backup never
+ * overwrites current state; both directories are otherwise left in place.
  */
 export function copyLegacyStorage(legacyDir, targetDir) {
   const copied = []
@@ -186,13 +187,19 @@ export function copyLegacyStorage(legacyDir, targetDir) {
     for (const name of ['state.json', 'presets.json']) {
       const src = path.join(legacyDir, name)
       const dst = path.join(targetDir, name)
-      if (fs.existsSync(dst) || !fs.existsSync(src)) continue
+      if (!fs.existsSync(src)) continue
+      const srcStat = fs.statSync(src)
+      if (fs.existsSync(dst)) {
+        const dstStat = fs.statSync(dst)
+        if (srcStat.mtimeMs <= dstStat.mtimeMs) continue
+      }
       fs.mkdirSync(targetDir, { recursive: true })
       fs.copyFileSync(src, dst)
+      try { fs.utimesSync(dst, srcStat.atime, srcStat.mtime) } catch { /* ignore */ }
       copied.push(name)
     }
   } catch (error) {
-    try { console.warn('[preflight] legacy storage migration failed:', error?.message || error) } catch { /* ignore */ }
+    try { console.warn('[align-gate] legacy storage migration failed:', error?.message || error) } catch { /* ignore */ }
   }
   return copied
 }
@@ -233,7 +240,7 @@ export function buildProtocol(c = {}, opts = {}) {
   const maxQ = c.maxQuestions ?? 4
   const maxO = c.maxOptions ?? 4
   const lines = [
-    '# 对齐模式（dsh-preflight，用户已启用）',
+    '# 对齐模式（dsh-align-gate，用户已启用）',
     '',
     '目标：动手前先对齐需求与方向，避免做偏。闲聊与普通问答直接回答，不需要走流程。',
     '',
@@ -368,9 +375,9 @@ function restateQuestion(detail) {
  */
 export function apply(ctx, config = {}) {
   const cfg = resolveConfig(config)
-  const defaultStorageDir = path.join(DSH_HOME, 'dsh-preflight')
+  const defaultStorageDir = path.join(DSH_HOME, 'dsh-align-gate')
   if (cfg.storageDir === defaultStorageDir) {
-    copyLegacyStorage(path.join(DSH_HOME, 'dsh-align-gate'), cfg.storageDir)
+    copyLegacyStorage(path.join(DSH_HOME, 'dsh-preflight'), cfg.storageDir)
   }
   const stateFile = path.join(cfg.storageDir, 'state.json')
   const presetsFile = path.join(cfg.storageDir, 'presets.json')
@@ -454,7 +461,7 @@ export function apply(ctx, config = {}) {
       fs.writeFileSync(tmp, JSON.stringify(state), 'utf8')
       fs.renameSync(tmp, stateFile)
     } catch (error) {
-      try { console.warn('[preflight] state save failed:', error?.message || error) } catch { /* ignore */ }
+      try { console.warn('[align-gate] state save failed:', error?.message || error) } catch { /* ignore */ }
     }
   }
 
@@ -557,7 +564,7 @@ export function apply(ctx, config = {}) {
       fs.writeFileSync(tmp, JSON.stringify({ version: 1, templates: customTemplates, workflows: customWorkflows }), 'utf8')
       fs.renameSync(tmp, presetsFile)
     } catch (error) {
-      try { console.warn('[preflight] presets save failed:', error?.message || error) } catch { /* ignore */ }
+      try { console.warn('[align-gate] presets save failed:', error?.message || error) } catch { /* ignore */ }
     }
   }
 
@@ -1036,7 +1043,7 @@ export function apply(ctx, config = {}) {
       const d = agent.ctx.tools.restrict({ deny: denied })
       if (typeof d === 'function') hideDisposers.set(sid, { key, dispose: d })
     } catch (error) {
-      try { console.warn('[preflight] hide tools failed:', error?.message || error) } catch { /* ignore */ }
+      try { console.warn('[align-gate] hide tools failed:', error?.message || error) } catch { /* ignore */ }
     }
   }
 
@@ -1374,7 +1381,7 @@ export function apply(ctx, config = {}) {
             additionalProperties: true,
             required: ['question', 'options'],
             properties: {
-              id: { type: 'string', description: '稳定的问题 id，会在答案里回传；省略时自动生成 q1、q2…；不能是 preflight-gate。' },
+              id: { type: 'string', description: '稳定的问题 id，会在答案里回传；省略时自动生成 q1、q2…；不能是 align-gate。' },
               header: { type: 'string', description: '短标题（如“方向”“交付物”）。' },
               question: { type: 'string', description: '具体问题；决策点要单一、明确。' },
               detail: { type: 'string', description: '可选的补充说明（Markdown），比如选项的背景资料。' },
@@ -1744,7 +1751,7 @@ export function apply(ctx, config = {}) {
   // ------------------------------------------------------------------
 
   ctx.effect(() => ctx.systemPrompt.section({
-    name: 'preflight:protocol',
+    name: 'align-gate:protocol',
     order: cfg.sectionOrder,
     interpolate: false,
     text: (context) => {
@@ -1756,7 +1763,7 @@ export function apply(ctx, config = {}) {
       if (modeOf(sid) === 'off' || isScheduleExempt(sid)) return offTemplateText(sid)
       return sectionText(sid)
     },
-  }), 'preflight: prompt section')
+  }), 'align-gate: prompt section')
 
   ctx.effect(() => {
     const offSession = ctx.on('session/event', (session, event) => {
@@ -1823,13 +1830,13 @@ export function apply(ctx, config = {}) {
       }
       hideDisposers.clear()
     }
-  }, 'preflight: session events')
+  }, 'align-gate: session events')
 
   ctx.effect(() => {
     const allowed = new Set(cfg.preAlignTools)
     for (const own of OWN_TOOLS) allowed.add(own)
     const denyText = (execName) => [
-      `对齐模式尚未放行（preflight）：不能调用 "${execName}"。`,
+      `对齐模式尚未放行（align-gate）：不能调用 "${execName}"。`,
       `请先调用 ${TOOL_RESTATE} 提交需求复述并让用户确认；确认后若材料门禁开启先调用 ${TOOL_MATERIALS}，再调用 ${TOOL_QUESTIONS} 或 ${TOOL_START} 请用户点“${LABELS.start}”。`,
       `当前只允许只读与对齐工具：${Array.from(allowed).join('、')}。`,
       '这是门禁策略，不是工具故障；不要重试同一调用。',
@@ -1854,7 +1861,7 @@ export function apply(ctx, config = {}) {
       if (allowed.has(exec.name)) return undefined
       return denyText(exec.name)
     })
-  }, 'preflight: tool guard')
+  }, 'align-gate: tool guard')
 
   ctx.effect(() => {
     const disposeTools = [restateTool, questionsTool, startTool, materialsTool].map((tool) => ctx.tools.register(tool))
@@ -1863,7 +1870,7 @@ export function apply(ctx, config = {}) {
         try { dispose?.() } catch { /* ignore */ }
       }
     }
-  }, 'preflight: tools')
+  }, 'align-gate: tools')
 
   function modeLabel(sid) {
     const override = state.sessions?.[sid]?.mode
@@ -2157,7 +2164,7 @@ export function apply(ctx, config = {}) {
   /**
    * Same-origin, authenticated toggle used only by the composer badge. It never
    * touches the editor/draft. The custom header makes a cross-site form POST
-   * fail the CORS preflight; DSH's default route auth remains in force.
+   * fail the CORS align-gate; DSH's default route auth remains in force.
    */
   async function toggleHandler(req, res) {
     const respond = (code, body) => {
@@ -2169,7 +2176,7 @@ export function apply(ctx, config = {}) {
         respond(405, { ok: false, reason: 'method-not-allowed' })
         return
       }
-      if (String(req.headers?.['x-dsh-preflight'] ?? '') !== '1') {
+      if (String(req.headers?.['x-dsh-align-gate'] ?? '') !== '1') {
         respond(403, { ok: false, reason: 'missing-client-header' })
         return
       }
@@ -2224,7 +2231,7 @@ export function apply(ctx, config = {}) {
         respond(405, { ok: false, reason: 'method-not-allowed' })
         return
       }
-      if (String(req.headers?.['x-dsh-preflight'] ?? '') !== '1') {
+      if (String(req.headers?.['x-dsh-align-gate'] ?? '') !== '1') {
         respond(403, { ok: false, reason: 'missing-client-header' })
         return
       }
@@ -2280,7 +2287,7 @@ export function apply(ctx, config = {}) {
         respond(405, { ok: false, reason: 'method-not-allowed' })
         return
       }
-      if (String(req.headers?.['x-dsh-preflight'] ?? '') !== '1') {
+      if (String(req.headers?.['x-dsh-align-gate'] ?? '') !== '1') {
         respond(403, { ok: false, reason: 'missing-client-header' })
         return
       }
@@ -2333,7 +2340,7 @@ export function apply(ctx, config = {}) {
       respond(405, { ok: false, reason: 'method-not-allowed' })
       return null
     }
-    if (String(req.headers?.['x-dsh-preflight'] ?? '') !== '1') {
+    if (String(req.headers?.['x-dsh-align-gate'] ?? '') !== '1') {
       respond(403, { ok: false, reason: 'missing-client-header' })
       return null
     }
@@ -2426,13 +2433,13 @@ export function apply(ctx, config = {}) {
             for (const dispose of registered) {
               try { if (typeof dispose === 'function') dispose() } catch { /* ignore */ }
             }
-            try { console.warn('[preflight] state route registration failed:', error?.message || error) } catch { /* ignore */ }
+            try { console.warn('[align-gate] state route registration failed:', error?.message || error) } catch { /* ignore */ }
             return undefined
           }
-        }, 'preflight: state routes')
+        }, 'align-gate: state routes')
       })
     } catch (error) {
-      try { console.warn('[preflight] state route unavailable:', error?.message || error) } catch { /* ignore */ }
+      try { console.warn('[align-gate] state route unavailable:', error?.message || error) } catch { /* ignore */ }
     }
   }
 
@@ -2552,7 +2559,7 @@ export function apply(ctx, config = {}) {
     return () => {
       try { dispose?.() } catch { /* ignore */ }
     }
-  }, 'preflight: command')
+  }, 'align-gate: command')
 
   registerStateRoute()
 }
