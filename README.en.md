@@ -17,6 +17,49 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 | --- | --- |
 | ![Direction menu](docs/images/direction-menu.png) | ![Workflow menu](docs/images/workflow-menu.png) |
 
+## Features
+
+### Align before work
+
+- `/align` provides a global/per-session alignment switch; “Start directly, no more questions” on the restatement card is a one-shot skip.
+- `align_restate` restates the task as goal / deliverables / boundaries / acceptance for user confirmation.
+- With the material gate off, confirming the restatement **auto-releases** the task (`started`) — no second start-confirmation card.
+- With the material gate on, materials are checked first; ready/skip/assume also auto-releases the task.
+- `align_questions` is called only when there are real decision points; with none, execute directly without `align_start`.
+
+### Directions and workflows
+
+- Directions and workflows are independent and freely combinable; set them via the composer menus or `/align area` and `/align workflow`.
+- **Directions** (`template` field): experiments (report / design / design+report), Logisim digital circuits (MIPS CPU / timer / memory / general logic), software/plugins, drawings/engineering; plus “model suggests” and “no direction”. Each adds a short checklist and default material list.
+- **Workflows**: `standard` (default, no extra delivery discipline), `lean` (docs updated once at the end), `consolidate` (final consolidation of multi-round changes), `single` (one authoritative version only), `review` (hard read-only). `standard` is the light default; `review` is the read-only heavy mode.
+- **Custom presets**: “Manage custom…” in each menu opens a dialog to create/edit/delete custom directions and workflows; built-ins are read-only. Custom presets live in `$DSH_HOME/dsh-preflight/presets.json`, are shared across sessions, and survive restarts. See [Known limitations](#known-limitations) for fields and v1 limits.
+
+### Gates and safety
+
+- **Engine-level tool gate**: before release, only read-only tools and alignment tools are allowed; enforced by `ctx.tools.guard()`, not by prompt text alone.
+- **`review` is hard read-only**: `review` uses an independent allowlist and blocks writes, modifying commands, subagents and other side-effecting tools even when alignment is released, `preAlignTools` includes write tools, or the session is a subagent.
+- **Scheduled-session auto-exemption**: schedule deliveries mark the session `scheduleExempt` and skip the alignment gate; the next real user message or an explicit alignment toggle restores it. `review` still takes precedence. Disable with `exemptSchedule: false`.
+
+### Materials and questions
+
+- **Optional material gate (off by default)**: `align_materials` checks required/optional materials before or during a task; the list can come from the direction defaults or the model. Uploads go through the main composer/workspace, not inside cards.
+- **Structured questions** (`align_questions`): default max 4 questions (configurable 1–6), default max 4 options each (configurable 2–6), with multi-select, custom input and a recommended option; the appended start question offers start/revise/cancel.
+- When the material gate is on, final replies append a `## 成果验收单` acceptance checklist (✅/⚠️/❓ plus evidence/assumptions/unverified items); `/align standard` prints the current acceptance standard.
+
+### UI and state
+
+- **Composer controls**: the Web client renders Direction/Workflow menus and Align/Materials status in the `conversation.input.right` slot; draft, references and attachments are never read or rewritten. See [Input bar controls](#input-bar-controls) for details.
+- **Persistent requirement card**: a compressed card is saved after restatement confirmation and injected while released; after restart the gate is fail-closed but the card and custom presets remain.
+- **Native cards**: restatement, questions and material checks use DSH native cards; no card component is replaced.
+- **Graphical config**: exported `Config` schema for the plugin detail/config editor (defaults, question/option counts, length limits, material gate, etc.).
+- **Status feedback**: `/align status` shows mode, phase, material gate, direction/workflow; `/align stats` shows usage statistics.
+
+### Token statistics
+
+- **Provider-reported usage**: aggregates `assistant/message.usage` (requests, cache read/write, input/output, total) and shows the delta for the latest alignment/material-gate episode.
+- **Plugin injection estimate**: character counts for restatement/questions/options/summary/materials/templates × `tokenEstimatePerChar`, showing waiting/released/off prompt estimates separately; it is not a tokenizer and does not use any billing API.
+- The plugin never calls an auxiliary model; when alignment is off with no direction/non-standard workflow, no prompt section is injected; `/align off` hides all `align_*` tools.
+
 ## Install
 
 ### Requirements
