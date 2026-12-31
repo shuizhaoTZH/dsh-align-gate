@@ -1,0 +1,68 @@
+{
+  "name": "dsh-preflight",
+  "version": "0.13.1",
+  "private": true,
+  "license": "MIT",
+  "author": "shuizhaoTZH",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shuizhaoTZH/dsh-preflight.git"
+  },
+  "homepage": "https://github.com/shuizhaoTZH/dsh-preflight#readme",
+  "bugs": {
+    "url": "https://github.com/shuizhaoTZH/dsh-preflight/issues"
+  },
+  "type": "module",
+  "description": "Preflight（开工前对齐与门禁）：需求复述与自动放行、方向和内置/自定义工作方式、可选材料门禁、定时会话自动豁免、只评审硬只读、对齐用量统计；Host 插件，附带可选的 Web 客户端 UI。",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "alignment",
+    "workflow",
+    "guard",
+    "review"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": {
+      "default": "./client.js"
+    },
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "templates.js",
+    "cordis.patch.yml",
+    "locale",
+    "docs",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "test"
+  ],
+  "engines": {
+    "node": ">=22",
+    "dsh": "0.4.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ],
+      "platform": "web"
+    }
+  },
+  "scripts": {
+    "test": "node test/flow.test.mjs"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.21.0"
+  }
+}
