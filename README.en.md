@@ -4,7 +4,7 @@
 
 - Repository: <https://github.com/shuizhaoTZH/dsh-align-gate>
 - License: MIT (author `shuizhaoTZH`)
-- Distribution: GitHub only — **not published to npm**
+- Distribution: GitHub repository and npm package `dsh-align-gate`
 - Support scope: verified on DSH `0.4.0-rc.2` (Windows x64); `engines.dsh` allows `>=0.4.0-rc.2` to try installing other DSH versions, but they are not yet verified
 
 A DeepSeek Harness (DSH) Host plugin with an optional Web client UI. Before the agent starts a task, it restates the request on a native card and asks you to confirm it. When the material gate is off, confirming the restatement **auto-releases the task** (no second start-confirmation card). Structured question cards are used only for real decision points; when the material gate is on, materials are checked first. Directions/workflows (including hard read-only `review` and custom presets), scheduled-session exemption, `/align` controls and usage statistics are supported.
@@ -76,7 +76,7 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 1. Clone: `git clone https://github.com/shuizhaoTZH/dsh-align-gate.git`
 2. Run `pnpm install` in the directory (local `link:` installs need `@deepseek-ai/schemastery` and its dependencies)
 3. Add this directory in the DSH plugin manager, or use the local-bundle flow supported by your DSH version; `cordis.patch.yml` inserts the `align-gate` row
-4. Alternatively install this GitHub repository through the DSH plugin manager (no npm package is provided)
+4. Alternatively install the npm package `dsh-align-gate` through the DSH plugin manager (once published), or install directly from this GitHub repository
 
 ### Defaults
 
@@ -344,6 +344,6 @@ node test/flow.test.mjs
 - `client.js` is loadable module source, not bundled/minified output
 - License: MIT (author `shuizhaoTZH`)
 - Repository: <https://github.com/shuizhaoTZH/dsh-align-gate>
-- Distribution: GitHub only — **not published to npm** (`private: true` stays set)
+- Distribution: GitHub repository and npm package `dsh-align-gate`
 - Support scope: verified on DSH `0.4.0-rc.2`; other versions may be installed but are not yet verified
 - No custom icon; DSH default plugin artwork is used

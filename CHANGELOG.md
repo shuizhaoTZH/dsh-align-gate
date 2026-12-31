@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.3
+
+- Prepare for npm distribution: remove `private: true`, keep package name `dsh-align-gate`, and update Chinese/English README distribution and installation sections to list both the GitHub repository and the npm package.
+
 ## 0.14.2
 
 - Broaden `engines.dsh` from `0.4.0-rc.2` to `>=0.4.0-rc.2` so other/newer DSH versions may attempt installation; docs state only DSH `0.4.0-rc.2` (Windows x64) is verified and other versions/platforms are not yet verified.

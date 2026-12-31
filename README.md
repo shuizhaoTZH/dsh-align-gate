@@ -4,7 +4,7 @@
 
 - 仓库：<https://github.com/shuizhaoTZH/dsh-align-gate>
 - 许可：MIT（作者 `shuizhaoTZH`）
-- 分发：仅通过 GitHub 安装，**暂不发布 npm**
+- 分发：GitHub 仓库与 npm 包 `dsh-align-gate`
 - 支持范围：已验证 DSH `0.4.0-rc.2`（Windows x64）；`engines.dsh` 允许 `>=0.4.0-rc.2` 尝试安装，但其它 DSH 版本或平台暂未验证
 
 DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先让 agent 用原生卡片**复述需求**并请你确认；材料门禁关闭时确认即**自动放行**，不再重复弹开工确认；只有真正存在决策点时才弹选择题；材料门禁开启时先检查开工材料。支持方向/工作方式（含“只评审”硬只读与自定义预设）、定时会话自动豁免、以及 `/align` 状态与用量统计。适合希望“目标明确、少返工”的场景，同时尽量节省 token。
@@ -76,7 +76,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 1. 克隆仓库：`git clone https://github.com/shuizhaoTZH/dsh-align-gate.git`
 2. 进入目录执行 `pnpm install`（本地 `link:` 安装需要 `@deepseek-ai/schemastery` 等依赖）
 3. 在 DSH 插件管理器中添加本目录，或按当前 DSH 版本支持的本地 bundle 流程接入；`cordis.patch.yml` 会插入 `align-gate` 行
-4. 也可以通过 DSH 插件管理器直接安装本 GitHub 仓库（暂不提供 npm 包）
+4. 也可以通过 DSH 插件管理器安装 npm 包 `dsh-align-gate`（发布后可用），或直接从本 GitHub 仓库安装
 
 ### 默认行为
 
@@ -344,6 +344,6 @@ node test/flow.test.mjs
 - `client.js` 是可直接加载的模块格式源码，不含压缩/生成物
 - 许可：MIT（作者 `shuizhaoTZH`）
 - 仓库：<https://github.com/shuizhaoTZH/dsh-align-gate>
-- 分发：仅通过 GitHub 安装，**暂不发布 npm**（保持 `private: true`）
+- 分发：GitHub 仓库与 npm 包 `dsh-align-gate`
 - 支持范围：已验证 DSH `0.4.0-rc.2`；其它版本可尝试安装但暂未验证
 - 无自定义图标，使用 DSH 默认插件图标
