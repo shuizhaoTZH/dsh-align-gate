@@ -22,22 +22,46 @@ Requirements: DSH **`0.4.0-rc.2`** only (verified on Windows x64) and Node.js `>
 
 ## Features
 
-- **Alignment switch**: global and per-session `/align`, plus a one-shot “start directly” choice on the restatement card.
-- **Composer controls/status**: an optional `conversation.input.right` slot shows compact menus for **Direction** and **Workflow**, plus segmented **Align** and **Materials** status buttons. No draft/reference/attachment is read or rewritten.
-- **Request restatement** (`align_restate`): goal / deliverables / boundaries / acceptance on a native confirmation card. Confirming auto-releases when the material gate is off; with the material gate on, materials are checked first and then the task auto-releases.
-- **Directions** (`template` remains the wire/state field): `lab-report`, `experiment-design`, `experiment-both`, `mips-design`, `logisim-timer`, `logisim-memory`, `logisim-general`, `software`, `drawing`. Each adds a short checklist and optional default materials.
-- **Workflows** (independent from directions): `standard` “默认（不启用工作方式）” (default, no extra delivery discipline), `lean`, `consolidate`, `single`, `review` (hard read-only). `standard` is the lightest mode: with alignment off and no direction, no prompt is injected.
-- **Custom directions/workflows (CRUD v1)**: “Manage custom…” in each menu opens a dialog to create/edit/delete custom presets. Built-ins are read-only and cannot be edited/deleted. Custom items are stored in `$DSH_HOME/dsh-preflight/presets.json`, shared across sessions and kept across restarts. IDs are `^[a-z][a-z0-9-]{1,31}$`, cannot collide with built-ins or reserved values (`auto`, `none`, `lean-change`), and are capped at 50 per kind.
-- **`review` is hard read-only**: regardless of alignment, the engine blocks file writes, modifying commands, subagents and other side-effecting tools, using an independent allowlist that cannot be widened by `preAlignTools` or subagent exemption.
-- **Scheduled-session auto-exemption**: DSH schedule deliveries use `source.kind = "schedule"` (for both new and reused sessions). While alignment is on, such a session is marked `scheduleExempt`: no cards, side-effecting tools allowed, `align_*` hidden, alignment protocol skipped while direction/workflow guidance still applies. The next real user message, `/align on|off|reset`, or the composer alignment toggle clears it. `review` still takes precedence. Disable with `exemptSchedule: false`.
-- **Confirmation model**: materials off → restatement confirmation auto-releases; materials on → ready/skip/assume auto-releases; decision questions (`align_questions`) remain an explicit checkpoint with the appended “start” question; `align_start` is an optional recovery confirmation when the gate is closed (calling it on an already-open task returns `already_open` without a card).
-- **Persistent requirement card**: compressed four-section card saved to state, injected while released, and kept across context compression/restart; after a restart the gate is fail-closed but the old card remains as a reference.
-- **Optional material gate**: `align_materials` (`stage=pre`/`mid`); uploads happen through the main composer/workspace, not inside cards. When enabled, final replies should append a “成果验收单” (acceptance checklist) with ✅/⚠️/❓ and evidence/assumptions/unverified items.
-- **Structured questions**: default max 4 questions (configurable 1–6), default max 4 options per question (configurable 2–6), single/multi-select, custom input, optional recommendation suffix; appended start question gives start/revise/cancel.
-- **Engine-level gate**: `ctx.tools.guard()` denies side-effecting tools before release; material pauses use the same gate; `review` continuously enforces the independent read-only allowlist.
-- **Graphical config**: exported `Config` schema for DSH's plugin detail/config editor.
-- **Provider/plugin token statistics**: `/align stats` shows provider-reported `assistant/message.usage` and a separate character-based plugin injection estimate; no billing API integration.
-- **State feedback / persistence**: `/align status`, `/align stats`, `/align standard`; state is stored under `$DSH_HOME/dsh-preflight/`. On first load after upgrading, missing `state.json` / `presets.json` are copied from the legacy `$DSH_HOME/dsh-align-gate` directory (old directory kept as backup, existing new files never overwritten).
+### Align before work
+
+- `/align` provides a global/per-session alignment switch; “Start directly, no more questions” on the restatement card is a one-shot skip.
+- `align_restate` restates the task as goal / deliverables / boundaries / acceptance for user confirmation.
+- With the material gate off, confirming the restatement **auto-releases** the task (`started`) — no second start-confirmation card.
+- With the material gate on, materials are checked first; ready/skip/assume also auto-releases the task.
+- `align_questions` is called only when there are real decision points; with none, execute directly without `align_start`.
+
+### Directions and workflows
+
+- Directions and workflows are independent and freely combinable; set them via the composer menus or `/align area` and `/align workflow`.
+- **Directions** (`template` field): experiments (report / design / design+report), Logisim digital circuits (MIPS CPU / timer / memory / general logic), software/plugins, drawings/engineering; plus “model suggests” and “no direction”. Each adds a short checklist and default material list.
+- **Workflows**: `standard` (default, no extra delivery discipline), `lean` (docs updated once at the end), `consolidate` (final consolidation of multi-round changes), `single` (one authoritative version only), `review` (hard read-only). `standard` is the light default; `review` is the read-only heavy mode.
+- **Custom presets**: “Manage custom…” in each menu opens a dialog to create/edit/delete custom directions and workflows; built-ins are read-only. Custom presets live in `$DSH_HOME/dsh-preflight/presets.json`, are shared across sessions, and survive restarts. See [Known limitations](#known-limitations) for fields and v1 limits.
+
+### Gates and safety
+
+- **Engine-level tool gate**: before release, only read-only tools and alignment tools are allowed; enforced by `ctx.tools.guard()`, not by prompt text alone.
+- **`review` is hard read-only**: `review` uses an independent allowlist and blocks writes, modifying commands, subagents and other side-effecting tools even when alignment is released, `preAlignTools` includes write tools, or the session is a subagent.
+- **Scheduled-session auto-exemption**: schedule deliveries mark the session `scheduleExempt` and skip the alignment gate; the next real user message or an explicit alignment toggle restores it. `review` still takes precedence. Disable with `exemptSchedule: false`.
+
+### Materials and questions
+
+- **Optional material gate (off by default)**: `align_materials` checks required/optional materials before or during a task; the list can come from the direction defaults or the model. Uploads go through the main composer/workspace, not inside cards.
+- **Structured questions** (`align_questions`): default max 4 questions (configurable 1–6), default max 4 options each (configurable 2–6), with multi-select, custom input and a recommended option; the appended start question offers start/revise/cancel.
+- When the material gate is on, final replies append a `## 成果验收单` acceptance checklist (✅/⚠️/❓ plus evidence/assumptions/unverified items); `/align standard` prints the current acceptance standard.
+
+### UI and state
+
+- **Composer controls**: the Web client renders Direction/Workflow menus and Align/Materials status in the `conversation.input.right` slot; draft, references and attachments are never read or rewritten. See [Input bar controls](#input-bar-controls) for details.
+- **Persistent requirement card**: a compressed card is saved after restatement confirmation and injected while released; after restart the gate is fail-closed but the card and custom presets remain.
+- **Native cards**: restatement, questions and material checks use DSH native cards; no card component is replaced.
+- **Graphical config**: exported `Config` schema for the plugin detail/config editor (defaults, question/option counts, length limits, material gate, etc.).
+- **Status feedback**: `/align status` shows mode, phase, material gate, direction/workflow; `/align stats` shows usage statistics.
+
+### Token statistics
+
+- **Provider-reported usage**: aggregates `assistant/message.usage` (requests, cache read/write, input/output, total) and shows the delta for the latest alignment/material-gate episode.
+- **Plugin injection estimate**: character counts for restatement/questions/options/summary/materials/templates × `tokenEstimatePerChar`, showing waiting/released/off prompt estimates separately; it is not a tokenizer and does not use any billing API.
+- The plugin never calls an auxiliary model; when alignment is off with no direction/non-standard workflow, no prompt section is injected; `/align off` hides all `align_*` tools.
 
 ## Commands
 

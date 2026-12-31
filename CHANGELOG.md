@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.2
+
+- Restructure the README “Features / 功能” section into scannable subsections: align-before-work, directions and workflows, gates and safety, materials and questions, UI and state, token statistics. Shorten dense bullets and link to detailed sections instead of duplicating field/UI details. Update the English README the same way.
+
 ## 0.13.1
 
 - Public-release metadata: add MIT `LICENSE` (copyright `shuizhaoTZH`), `package.json` `license`/`author`/`repository`/`homepage`/`bugs` pointing to `https://github.com/shuizhaoTZH/dsh-preflight`; GitHub-only distribution, no npm publish (`private: true` kept).
