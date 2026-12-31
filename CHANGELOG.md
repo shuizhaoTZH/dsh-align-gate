@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.5
+
+- Add README previews for the restatement confirmation card and the options card, and replace the direction-menu screenshot with the tighter crop showing just the menu and trigger area.
+
 ## 0.13.4
 
 - Restructure the rest of both READMEs for readability: split commands by topic (alignment/status, material gate, directions/workflows), convert the flow and material-gate usage into short numbered steps, break “Input bar controls” into layout / menus & dialog / write routes table / timing / state / theme subsections, split the config table by category, and group token stats, known limitations and privacy/security into scannable subsections. All commands, route paths, config defaults, state fields, version limits and screenshots are preserved; English README now mirrors the Chinese structure.

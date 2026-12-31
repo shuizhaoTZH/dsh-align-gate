@@ -13,9 +13,13 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 
 ## 界面预览
 
+| 需求确认卡 | 选项卡 |
+| --- | --- |
+| <img src="docs/images/restatement-card.png" alt="需求确认卡" width="420"> | <img src="docs/images/options-card.png" alt="选项卡" width="420"> |
+
 | 方向菜单（含 Logisim / 实验分组子菜单） | 工作方式菜单 |
 | --- | --- |
-| ![方向菜单](docs/images/direction-menu.png) | ![工作方式菜单](docs/images/workflow-menu.png) |
+| <img src="docs/images/direction-menu.png" alt="方向菜单" width="280"> | <img src="docs/images/workflow-menu.png" alt="工作方式菜单" width="213"> |
 
 ## 功能
 

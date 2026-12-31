@@ -13,9 +13,13 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 
 ## Preview
 
+| Restatement confirmation card | Options card |
+| --- | --- |
+| <img src="docs/images/restatement-card.png" alt="Restatement confirmation card" width="420"> | <img src="docs/images/options-card.png" alt="Options card" width="420"> |
+
 | Direction menu (with grouped Logisim / experiment submenus) | Workflow menu |
 | --- | --- |
-| ![Direction menu](docs/images/direction-menu.png) | ![Workflow menu](docs/images/workflow-menu.png) |
+| <img src="docs/images/direction-menu.png" alt="Direction menu" width="280"> | <img src="docs/images/workflow-menu.png" alt="Workflow menu" width="213"> |
 
 ## Features
 
