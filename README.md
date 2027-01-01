@@ -11,24 +11,6 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 
 插件自身**不调用任何模型**；所有交互都是状态机 + DSH 原生卡片。
 
-## 界面预览
-
-| 需求确认卡 | 选项卡 |
-| --- | --- |
-| <img src="docs/images/restatement-card.png" alt="需求确认卡" width="420"> | <img src="docs/images/options-card.png" alt="选项卡" width="420"> |
-
-| 方向菜单（含专业分组） | 工作方式菜单 |
-| --- | --- |
-| <img src="docs/images/direction-menu-groups.png" alt="方向菜单" width="280"> | <img src="docs/images/workflow-menu.png" alt="工作方式菜单" width="213"> |
-
-| 管理预设：内置预设勾选 | 管理预设：更多专业分组 |
-| --- | --- |
-| <img src="docs/images/preset-manager-builtins.png" alt="管理预设内置预设勾选" width="420"> | <img src="docs/images/preset-manager-groups.png" alt="管理预设更多专业分组" width="420"> |
-
-| 选择题卡（含推荐项与自定义回答） |
-| --- |
-| <img src="docs/images/scope-question-card.png" alt="选择题卡" width="420"> |
-
 ## 功能
 
 ### 开工前对齐
@@ -46,6 +28,10 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 - **工作方式**：`standard` 默认（不启用工作方式）、`lean` 轻量修改（最后补文档，默认不自动提交/推送）、`consolidate` 最终汇编（多轮合并）、`single` 单版交付（只留一个版本）、`review` 只评审（不改文件）。`standard` 是默认轻量模式；`review` 才是只读重模式。`standard`/`lean`/`consolidate`/`single` 都默认只在本地修改和验证，不自动 `git commit`/`git push`、打 tag、创建 GitHub Release 或发布 npm；只有用户明确要求“提交/推送/发布”时才执行对应操作。该 Git/远程规则作为全局提示统一注入，不写进各工作方式说明，自定义工作方式同样继承。
 - **预设管理**：从菜单“管理预设…”打开弹窗，可新增、编辑、删除自定义方向与工作方式，也可勾选内置或自定义预设是否显示在菜单（支持“全部显示/恢复默认”）。隐藏后不再允许通过 `/align area`、`/align workflow`、POST 路由或新的显式 `template` 选择；已有会话的当前选择保留并继续生效，重新选择需先在弹窗里勾选启用。隐藏不删除预设。若全部隐藏，菜单仍保留“不指定”/当前已选项，提示词和列表会显示兜底提示。自定义项和显示设置保存在 `$DSH_HOME/dsh-align-gate/presets.json`，所有会话共享、重启保留。字段与第一版限制见[已知限制](#已知限制)。
 
+| 方向菜单（含专业分组） | 工作方式菜单 |
+| --- | --- |
+| <img src="docs/images/direction-menu-groups.png" alt="方向菜单" width="280"> | <img src="docs/images/workflow-menu.png" alt="工作方式菜单" width="213"> |
+
 ### 门禁与安全
 
 - **引擎级工具门禁**：未放行前只允许只读工具与对齐工具；由 `ctx.tools.guard()` 强制执行，不是只靠提示词。
@@ -58,6 +44,10 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 - **材料门禁（可选，默认关闭）**：`align_materials` 检查开工前必需/可选材料，清单可来自方向默认项或模型填写；支持任务中途补料。文件上传走主输入框或工作区，卡片本身不接收文件。
 - **结构化问题**（`align_questions`）：默认最多 4 道题（可配置 1–6 道），每题默认最多 4 个选项（可配置 2–6 个），支持多选、自定义输入和推荐项；问题卡末尾仍带“开工确认”题（开工/修改/取消）。
 - 材料门禁开启时，交付前按验收标准输出“## 成果验收单”（✅/⚠️/❓ + 证据/假设/未验证项）；可用 `/align standard` 查看当前验收标准。
+
+| 选择题卡（含推荐项与自定义回答） |
+| --- |
+| <img src="docs/images/scope-question-card.png" alt="选择题卡" width="420"> |
 
 ### 界面与状态
 
@@ -144,6 +134,10 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 
 “继续 / 好的 / ok”等短延续消息不会重新锁定已放行任务；新的任务消息会重新进入对齐。材料暂停期间发来的“已上传”等消息不会重置复述，而是留给模型重新检查材料。
 
+| 需求确认卡 | 确认选项卡 |
+| --- | --- |
+| <img src="docs/images/restatement-card.png" alt="需求确认卡" width="420"> | <img src="docs/images/options-card.png" alt="确认选项卡" width="420"> |
+
 ### 材料门禁怎么用
 
 1. 通过 `/align materials on`（或配置 `materialsMode: on`）开启
@@ -185,6 +179,10 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 - 打开菜单时焦点进入第一项，↑/↓ 在菜单项间移动；Esc 先收起子菜单，再关闭菜单
 - 窄屏（`<=720px`）隐藏触发器的“方向/方式”小标签，只保留当前值
 - “管理预设…”打开弹窗，包含“方向 / 工作方式”页签、内置预设勾选区（分组标题本身也可勾选，一键显示/隐藏该组；支持“全部显示/恢复默认”，并显示当前可见数量）、自定义列表（显示复选框 + 编辑/删除）和表单；删除前浏览器确认，错误直接显示服务端校验信息，操作中禁用遮罩/Esc 关闭
+
+| 管理预设：内置预设勾选 | 管理预设：更多专业分组 |
+| --- | --- |
+| <img src="docs/images/preset-manager-builtins.png" alt="管理预设内置预设勾选" width="420"> | <img src="docs/images/preset-manager-groups.png" alt="管理预设更多专业分组" width="420"> |
 
 #### 写入接口
 

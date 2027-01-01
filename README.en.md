@@ -11,24 +11,6 @@ A DeepSeek Harness (DSH) Host plugin with an optional Web client UI. Before the 
 
 The plugin never calls a model itself. Everything is a deterministic state machine using DSH native cards and tools.
 
-## Preview
-
-| Restatement confirmation card | Options card |
-| --- | --- |
-| <img src="docs/images/restatement-card.png" alt="Restatement confirmation card" width="420"> | <img src="docs/images/options-card.png" alt="Options card" width="420"> |
-
-| Direction menu (with professional groups) | Workflow menu |
-| --- | --- |
-| <img src="docs/images/direction-menu-groups.png" alt="Direction menu" width="280"> | <img src="docs/images/workflow-menu.png" alt="Workflow menu" width="213"> |
-
-| Manage presets: built-in visibility | Manage presets: more groups |
-| --- | --- |
-| <img src="docs/images/preset-manager-builtins.png" alt="Manage presets built-in visibility" width="420"> | <img src="docs/images/preset-manager-groups.png" alt="Manage presets more groups" width="420"> |
-
-| Choice question card (recommended option + custom answer) |
-| --- |
-| <img src="docs/images/scope-question-card.png" alt="Choice question card" width="420"> |
-
 ## Features
 
 ### Align before work
@@ -46,6 +28,10 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 - **Workflows**: `standard` (default, no extra delivery discipline), `lean` (docs updated once at the end; no automatic commit/push), `consolidate` (final consolidation of multi-round changes), `single` (one authoritative version only), `review` (hard read-only). `standard` is the light default; `review` is the read-only heavy mode. `standard`/`lean`/`consolidate`/`single` all default to local edits and verification only: no automatic `git commit`/`git push`, tag, GitHub Release or npm publish; those actions happen only when the user explicitly asks to “commit”, “push” or “publish”. This Git/remote rule is injected once as a global prompt rule (not duplicated in each workflow line) and also applies to custom workflows.
 - **Preset management**: “Manage presets…” in each menu opens a dialog to create/edit/delete custom directions and workflows and to toggle which built-in or custom presets appear in the menu (with “Show all” / “Restore defaults”). Hidden presets can no longer be newly selected via `/align area`, `/align workflow`, POST routes or an explicit `template`; an existing session's current selection remains valid and active, and re-selecting requires enabling it in the dialog first. Hiding does not delete the preset. If everything is hidden, menus keep “none”/the current selection and prompts/lists show an explicit fallback hint. Custom presets and visibility live in `$DSH_HOME/dsh-align-gate/presets.json`, are shared across sessions, and survive restarts. See [Known limitations](#known-limitations) for fields and v1 limits.
 
+| Direction menu (with professional groups) | Workflow menu |
+| --- | --- |
+| <img src="docs/images/direction-menu-groups.png" alt="Direction menu" width="280"> | <img src="docs/images/workflow-menu.png" alt="Workflow menu" width="213"> |
+
 ### Gates and safety
 
 - **Engine-level tool gate**: before release, only read-only tools and alignment tools are allowed; enforced by `ctx.tools.guard()`, not by prompt text alone.
@@ -58,6 +44,10 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 - **Optional material gate (off by default)**: `align_materials` checks required/optional materials before or during a task; the list can come from the direction defaults or the model. Uploads go through the main composer/workspace, not inside cards.
 - **Structured questions** (`align_questions`): default max 4 questions (configurable 1–6), default max 4 options each (configurable 2–6), with multi-select, custom input and a recommended option; the appended start question offers start/revise/cancel.
 - When the material gate is on, final replies append a `## 成果验收单` acceptance checklist (✅/⚠️/❓ plus evidence/assumptions/unverified items); `/align standard` prints the current acceptance standard.
+
+| Choice question card (recommended option + custom answer) |
+| --- |
+| <img src="docs/images/scope-question-card.png" alt="Choice question card" width="420"> |
 
 ### UI and state
 
@@ -144,6 +134,10 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 
 Short continuation messages (“continue”, “ok”) do not relock a released task; a new task message re-enters alignment. During a material pause, upload messages are treated as material follow-up rather than a new task.
 
+| Restatement confirmation card | Confirmation options card |
+| --- | --- |
+| <img src="docs/images/restatement-card.png" alt="Restatement confirmation card" width="420"> | <img src="docs/images/options-card.png" alt="Confirmation options card" width="420"> |
+
 ### Using the material gate
 
 1. Enable with `/align materials on` (or config `materialsMode: on`)
@@ -185,6 +179,10 @@ States:
 - Opening focuses the first item; ↑/↓ move between items; Esc closes a submenu first, then the menu
 - At `<=720px` the trigger hides the “Direction/Workflow” label and keeps only the current value
 - “Manage presets…” opens a dialog with Direction/Workflow tabs, a built-in visibility section (each group header is also a checkbox that shows/hides the whole group; “Show all” / “Restore defaults”; visible count), a custom list (visibility checkbox + edit/delete) and a form; delete asks for browser confirmation, errors show server validation text, and Esc/backdrop close is disabled while busy
+
+| Manage presets: built-in visibility | Manage presets: more groups |
+| --- | --- |
+| <img src="docs/images/preset-manager-builtins.png" alt="Manage presets built-in visibility" width="420"> | <img src="docs/images/preset-manager-groups.png" alt="Manage presets more groups" width="420"> |
 
 #### Write routes
 
