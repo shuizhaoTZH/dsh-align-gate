@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.2
+
+- Add preview screenshots for the new professional direction groups and the “Manage presets…” dialog (built-in visibility checkboxes and group toggles) to both READMEs.
+
 ## 0.15.1
 
 - Manager dialog: built-in preset group headers (experiments, Logisim circuits, academic, data, engineering, business, legal, teaching, content, other) are now checkboxes that show/hide the whole group at once, with an indeterminate state when only part of the group is visible.
