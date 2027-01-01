@@ -17,13 +17,13 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 | --- | --- |
 | <img src="docs/images/restatement-card.png" alt="Restatement confirmation card" width="420"> | <img src="docs/images/options-card.png" alt="Options card" width="420"> |
 
-| Direction menu (with grouped Logisim / experiment submenus) | Workflow menu |
+| Direction menu (with professional groups) | Workflow menu |
 | --- | --- |
-| <img src="docs/images/direction-menu.png" alt="Direction menu" width="280"> | <img src="docs/images/workflow-menu.png" alt="Workflow menu" width="213"> |
+| <img src="docs/images/direction-menu-groups.png" alt="Direction menu" width="280"> | <img src="docs/images/workflow-menu.png" alt="Workflow menu" width="213"> |
 
-| Direction menu (new professional groups) | Manage presets: built-in visibility | Manage presets: more groups |
-| --- | --- | --- |
-| <img src="docs/images/direction-menu-groups.png" alt="Direction menu professional groups" width="230"> | <img src="docs/images/preset-manager-builtins.png" alt="Manage presets built-in visibility" width="330"> | <img src="docs/images/preset-manager-groups.png" alt="Manage presets more groups" width="330"> |
+| Manage presets: built-in visibility | Manage presets: more groups |
+| --- | --- |
+| <img src="docs/images/preset-manager-builtins.png" alt="Manage presets built-in visibility" width="420"> | <img src="docs/images/preset-manager-groups.png" alt="Manage presets more groups" width="420"> |
 
 ## Features
 

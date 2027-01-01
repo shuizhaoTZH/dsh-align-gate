@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.3
+
+- Remove the superseded direction-menu preview (`docs/images/direction-menu.png`) and re-flow the README preview tables so the new professional-group direction menu is paired with the workflow menu and the two preset-manager screenshots share one row.
+
 ## 0.15.2
 
 - Add preview screenshots for the new professional direction groups and the “Manage presets…” dialog (built-in visibility checkboxes and group toggles) to both READMEs.

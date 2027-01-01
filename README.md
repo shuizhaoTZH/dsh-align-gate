@@ -17,13 +17,13 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 | --- | --- |
 | <img src="docs/images/restatement-card.png" alt="需求确认卡" width="420"> | <img src="docs/images/options-card.png" alt="选项卡" width="420"> |
 
-| 方向菜单（含 Logisim / 实验分组子菜单） | 工作方式菜单 |
+| 方向菜单（含专业分组） | 工作方式菜单 |
 | --- | --- |
-| <img src="docs/images/direction-menu.png" alt="方向菜单" width="280"> | <img src="docs/images/workflow-menu.png" alt="工作方式菜单" width="213"> |
+| <img src="docs/images/direction-menu-groups.png" alt="方向菜单" width="280"> | <img src="docs/images/workflow-menu.png" alt="工作方式菜单" width="213"> |
 
-| 方向菜单（新增专业分组） | 管理预设：内置预设勾选 | 管理预设：更多专业分组 |
-| --- | --- | --- |
-| <img src="docs/images/direction-menu-groups.png" alt="方向菜单专业分组" width="230"> | <img src="docs/images/preset-manager-builtins.png" alt="管理预设内置预设勾选" width="330"> | <img src="docs/images/preset-manager-groups.png" alt="管理预设更多专业分组" width="330"> |
+| 管理预设：内置预设勾选 | 管理预设：更多专业分组 |
+| --- | --- |
+| <img src="docs/images/preset-manager-builtins.png" alt="管理预设内置预设勾选" width="420"> | <img src="docs/images/preset-manager-groups.png" alt="管理预设更多专业分组" width="420"> |
 
 ## 功能
 
