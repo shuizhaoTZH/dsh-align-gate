@@ -5,12 +5,12 @@ import os from 'node:os'
 import path from 'node:path'
 
 import {
-  apply, resolveConfig, cleanLabel, isContinuationText, buildProtocol, Config, copyLegacyStorage,
+  apply, resolveConfig, cleanLabel, isContinuationText, buildProtocol, SHORT_PROTOCOL, Config, copyLegacyStorage,
   LABELS, MATERIALS_LABELS, TOOL_RESTATE, TOOL_QUESTIONS, TOOL_START, TOOL_MATERIALS,
   GATE_QUESTION_ID, RESTATE_QUESTION_ID, MATERIALS_QUESTION_ID, STATE_ROUTE, TOGGLE_ROUTE, TEMPLATE_ROUTE, WORKFLOW_ROUTE,
   PRESET_SAVE_ROUTE, PRESET_DELETE_ROUTE, PRESET_VISIBILITY_ROUTE,
 } from '../index.js'
-import { getTemplate, templateIds, getWorkflow } from '../templates.js'
+import { getTemplate, templateIds, getWorkflow, GIT_POLICY_LINE } from '../templates.js'
 
 function makeHarness(options = {}) {
   const dir = options.dir || fs.mkdtempSync(path.join(os.tmpdir(), 'align-gate-'))
@@ -116,6 +116,27 @@ test('config, labels, continuation helper', () => {
   assert.equal(isContinuationText('继续处理另一个文件'), false)
   assert.equal(isContinuationText('帮我写个脚本'), false)
   assert.ok(buildProtocol(c).includes(TOOL_RESTATE))
+})
+
+test('workflows and standing prompts default to no automatic git commit/push', async () => {
+  const c = resolveConfig({})
+  const protocol = buildProtocol(c)
+  assert.ok(protocol.includes(GIT_POLICY_LINE))
+  assert.ok(SHORT_PROTOCOL.includes(GIT_POLICY_LINE))
+  for (const id of ['standard', 'lean', 'consolidate', 'single']) {
+    assert.ok(getWorkflow(id).line.includes(GIT_POLICY_LINE), `${id} includes the git/remote policy`)
+    assert.match(getWorkflow(id).line, /不自动执行 git commit、git push/)
+    assert.match(getWorkflow(id).line, /明确要求“推送\/push”时才先验证再提交并推送/)
+  }
+  assert.equal(getWorkflow('review').reviewOnly, true)
+
+  // The policy also follows a non-standard workflow while alignment is off.
+  const h = makeHarness()
+  const cmd = h.commands.get('align')
+  await cmd.handler({ agent: h.agent, rawInput: 'workflow lean' })
+  await cmd.handler({ agent: h.agent, rawInput: 'off' })
+  assert.match(h.section.text({ session: h.session }), /默认只在本地修改和验证/)
+  assert.match(h.section.text({ session: h.session }), /不自动执行 git commit、git push/)
 })
 
 test('gate: locked until restate + gate confirmed; new message relocks; continuation keeps it open', async () => {

@@ -27,6 +27,7 @@ import {
   WORKFLOWS, workflowIds, getWorkflow, LEGACY_TEMPLATE_ALIASES,
   isBuiltinTemplate, isBuiltinWorkflow, setCustomTemplates, setCustomWorkflows,
   DEFAULT_VISIBLE_TEMPLATE_IDS, DEFAULT_VISIBLE_WORKFLOW_IDS,
+  GIT_POLICY_LINE,
 } from './templates.js'
 
 /** Cordis plugin name. */
@@ -253,6 +254,7 @@ export function buildProtocol(c = {}, opts = {}) {
     '4. 已放行（status=started 或 direct_start）后直接执行，不要重复提问；新任务、换交付物或重大变更需重新对齐。用户确认范围内的小步骤不必再问。',
     `5. 用户说“继续”等延续消息时不必重新复述，也不要调用 ${TOOL_START} 重复确认；任务已放行，直接继续执行即可。新的任务仍需重新对齐。`,
     `6. 方向与工作方式是独立的：方向（${TOOL_RESTATE} 的 template 字段）可选 ${(Array.isArray(opts.templates) ? opts.templates : templateIds()).join(' / ')}，用户可用 /align area 或输入框旁“方向”下拉设置；工作方式由会话 workflow 独立控制（standard / lean / consolidate / single / review），用户可用 /align workflow 或“方式”下拉设置。若用户已选固定方向/方式，先沿用，不要静默覆盖；方向为 auto 时必须在 template 显式选择 id 或 none 并说明理由。方向只追加精简检查清单和默认材料清单，不替代用户需求。`,
+    `7. ${GIT_POLICY_LINE}`,
     '## 门禁',
     `- 未放行前，除只读工具与对齐工具（${OWN_TOOLS.join('、')}、ask_user_question）外，其它工具会被引擎拒绝；被拒时不要重试同一调用，按提示先对齐。`,
     '- 不要重复问用户已经回答过的问题；卡片内容要简洁，不要把整段对话复述进去。',
@@ -277,7 +279,7 @@ export function buildProtocol(c = {}, opts = {}) {
 }
 
 /** Short standing note once the current task has been aligned and released. */
-export const SHORT_PROTOCOL = '# 对齐模式\n当前任务已确认并放行，直接执行，不要重复提问。只有用户提出新任务或重大变更时才需要重新对齐；其它消息按正常流程处理。'
+export const SHORT_PROTOCOL = '# 对齐模式\n当前任务已确认并放行，直接执行，不要重复提问。只有用户提出新任务或重大变更时才需要重新对齐；其它消息按正常流程处理。\n' + GIT_POLICY_LINE
 
 export const MATERIAL_FINISH_NOTE = '材料门禁已开启：交付前按已确认验收标准输出“## 成果验收单”（逐项 ✅/⚠️/❓，注明证据、假设与未验证项）；缺关键材料时调用 align_materials 请求，不要编造。'
 

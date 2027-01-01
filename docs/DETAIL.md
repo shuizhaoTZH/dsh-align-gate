@@ -36,6 +36,7 @@
   - `consolidate` 最终汇编（多轮修改合并）
   - `single` 单版交付（只留一个版本）
   - `review` 只评审（不改文件，硬只读门禁）
+- **Git/远程操作纪律**（`GIT_POLICY_LINE`）：`standard`/`lean`/`consolidate`/`single` 的 `line` 都附带该规则，`buildProtocol()`（对齐等待）和 `SHORT_PROTOCOL`（已放行）也包含它。默认只在本地修改和验证，不自动执行 `git commit`、`git push`、打 tag、创建 GitHub Release 或发布 npm；用户明确说“提交/commit”才提交，明确说“推送/push”才先验证再提交并推送，明确说“发布/release/publish”才发布；只说“做一版/修改/加上”时保持本地改动并在结果中说明文件与验证情况。该规则是提示词软约束，不是工具硬门禁；`review` 仍是只读硬门禁。
 - 用户已选固定方向/方式时，模型应沿用；只有用户明确要求或确认后才改变。方向摘要、检查点和工作方式要求会出现在复述卡、`/align standard` 和系统提示中。
 - **内置方向显示设置**：默认菜单显示 `DEFAULT_VISIBLE_TEMPLATE_IDS`（原有 9 个 + `paper-writing`、`data-analysis`、`electronics`、`mechanical`、`civil`、`business-analysis`、`contract-review`）和全部内置工作方式；其余内置方向默认隐藏。隐藏只影响方向菜单、`/align area` 列表以及系统提示/工具说明里的可选方向清单，不删除预设、不清理会话；已有会话和需求卡照常生效，`/align area <id>` 与 `align_restate` 的显式 template 仍接受被隐藏的内置 id。
 - 对齐关闭时：固定方向仍通过 `offTemplateText()` 注入“工作方式（对齐已关闭）”说明+检查点；非标准工作方式（`lean`/`consolidate`/`single`/`review`）也会注入并生效，只是不会弹复述卡/问题卡/材料卡；`review` 仍触发只读工具门禁。`auto` 方向在关闭对齐时忽略（选项标“需开启对齐”）。材料门禁仍依附对齐，方向默认材料不会在关闭对齐时被索要。状态文本在关闭对齐 + review 时显示“只评审（只读拦截；写工具仍被拦截）”，不显示“不拦截”。

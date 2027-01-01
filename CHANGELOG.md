@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.0
+
+- Add a shared Git/remote-operation rule to `standard`, `lean`, `consolidate` and `single`, and to both the waiting and released prompt protocols: changes are local-only by default. The agent must not `git commit`, `git push`, tag, create a GitHub Release or publish to npm unless the user explicitly asks to commit, push or publish; a plain “make a version / modify / add” leaves changes uncommitted and unpushed.
+- This is a prompt-level soft rule, not a hard tool gate; `review` remains the hard read-only guard. README and DETAIL documents state the limitation clearly.
+- Release notes prepared in `docs/RELEASE-0.16.0.md` for a future GitHub Release; npm publication and tagging are pending explicit confirmation.
+
 ## 0.15.3
 
 - Remove the superseded direction-menu preview (`docs/images/direction-menu.png`) and re-flow the README preview tables so the new professional-group direction menu is paired with the workflow menu and the two preset-manager screenshots share one row.

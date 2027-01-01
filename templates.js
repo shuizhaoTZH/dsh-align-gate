@@ -393,34 +393,37 @@ export const DEFAULT_VISIBLE_WORKFLOW_IDS = Object.freeze([
   'standard', 'lean', 'consolidate', 'single', 'review',
 ])
 
+/** Shared Git/remote-operation discipline appended to the work workflows. */
+export const GIT_POLICY_LINE = 'Git/远程操作：默认只在本地修改和验证，不自动执行 git commit、git push、打 tag、创建 GitHub Release 或发布 npm。只有用户明确要求“提交/commit”时才提交；明确要求“推送/push”时才先验证再提交并推送；明确要求“发布/release/publish”时才执行发布。用户只说“做一版/修改/加上”等时保持本地改动，不提交、不推送，并在结果中说明改动文件与验证情况。'
+
 /** Independent work/delivery modes. */
 export const WORKFLOWS = Object.freeze({
   standard: Object.freeze({
     id: 'standard',
     label: '默认（不启用工作方式）',
     summary: '不额外套用交付纪律；闲聊/询问直接回答，普通任务按默认方式执行',
-    line: '按用户需求完成并验证；交付前按确认的验收标准自检。',
+    line: '按用户需求完成并验证；交付前按确认的验收标准自检。' + GIT_POLICY_LINE,
     reviewOnly: false,
   }),
   lean: Object.freeze({
     id: 'lean',
     label: '轻量修改（最后补文档）',
-    summary: '先改并验证，说明最后统一更新',
-    line: '先完成改动与验证；README/DETAIL/CHANGELOG/图纸说明最后一次性局部更新；交付前确认文档与代码/图纸一致。',
+    summary: '先改并验证，说明最后统一更新；默认不自动提交或推送',
+    line: '先完成改动与验证；README/DETAIL/CHANGELOG/图纸说明最后一次性局部更新；交付前确认文档与代码/图纸一致。' + GIT_POLICY_LINE,
     reviewOnly: false,
   }),
   consolidate: Object.freeze({
     id: 'consolidate',
     label: '最终汇编（多轮修改合并）',
     summary: '多轮修改后合并成一份权威文档',
-    line: '每轮只记录简短变更账本（改了什么、为什么、涉及文件/章节、是否已批准）；中间不改写最终文档；最后一轮合并全部已批准修改，清理重复/过期/矛盾版本，统一术语/编号/目录/引用，输出变更摘要和未解决项。',
+    line: '每轮只记录简短变更账本（改了什么、为什么、涉及文件/章节、是否已批准）；中间不改写最终文档；最后一轮合并全部已批准修改，清理重复/过期/矛盾版本，统一术语/编号/目录/引用，输出变更摘要和未解决项。' + GIT_POLICY_LINE,
     reviewOnly: false,
   }),
   single: Object.freeze({
     id: 'single',
     label: '单版交付（只留一个版本）',
     summary: '只保留一个权威版本，就地更新',
-    line: '先确认需求再动手；始终就地修改同一交付文件，不创建 v1/v2/final 等副本（除非用户明确要求）；最终只交付一个权威版本，不重复重写文档。',
+    line: '先确认需求再动手；始终就地修改同一交付文件，不创建 v1/v2/final 等副本（除非用户明确要求）；最终只交付一个权威版本，不重复重写文档。' + GIT_POLICY_LINE,
     reviewOnly: false,
   }),
   review: Object.freeze({
