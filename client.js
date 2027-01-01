@@ -810,25 +810,19 @@ window.__ModuleLoader__.load({
         }
         if (result.state && typeof props.onState === "function") props.onState(result.state);
       };
-      const setBuiltinVisible = (item, visible) => {
+      const setBuiltinsVisible = (items, visible) => {
         const nextVisible = builtinItems.filter((x) => x.visible !== false).map((x) => x.id);
-        const index = nextVisible.indexOf(item.id);
-        if (visible && index < 0) nextVisible.push(item.id);
-        if (!visible && index >= 0) nextVisible.splice(index, 1);
+        for (const item of items) {
+          const index = nextVisible.indexOf(item.id);
+          if (visible && index < 0) nextVisible.push(item.id);
+          if (!visible && index >= 0) nextVisible.splice(index, 1);
+        }
         return changeVisibility(nextVisible, false);
       };
-      const builtinNodes = [];
-      let lastGroup = "";
-      for (const item of builtinItems) {
-        if (kind === "template") {
-          const group = item.group || splitTemplateLabel(item.label).group || "未分组";
-          if (group !== lastGroup) {
-            builtinNodes.push(React.createElement("div", { key: "builtin-group-" + group, className: "dag-builtin-group" }, group));
-            lastGroup = group;
-          }
-        }
+      const setBuiltinVisible = (item, visible) => setBuiltinsVisible([item], visible);
+      const renderBuiltinItem = (item) => {
         const leaf = kind === "template" ? (splitTemplateLabel(item.label).leaf || item.label) : item.label;
-        builtinNodes.push(React.createElement(
+        return React.createElement(
           "label",
           { key: "builtin-" + item.id, className: "dag-builtin-item", title: item.summary || item.label },
           React.createElement("input", {
@@ -843,7 +837,50 @@ window.__ModuleLoader__.load({
             React.createElement("span", { className: "dag-builtin-label" }, leaf),
             React.createElement("span", { className: "dag-builtin-id" }, item.id)
           )
-        ));
+        );
+      };
+      const builtinNodes = [];
+      if (kind === "template") {
+        const groups = [];
+        const groupMap = new Map();
+        for (const item of builtinItems) {
+          const group = item.group || splitTemplateLabel(item.label).group || "";
+          const key = group || "__ungrouped__";
+          let bucket = groupMap.get(key);
+          if (!bucket) {
+            bucket = { key, group, items: [] };
+            groupMap.set(key, bucket);
+            groups.push(bucket);
+          }
+          bucket.items.push(item);
+        }
+        for (const bucket of groups) {
+          if (bucket.group) {
+            const allVisible = bucket.items.every((x) => x.visible !== false);
+            const someVisible = bucket.items.some((x) => x.visible !== false);
+            builtinNodes.push(React.createElement(
+              "label",
+              {
+                key: "builtin-group-" + bucket.group,
+                className: "dag-builtin-group dag-builtin-group-toggle",
+                title: "切换该分组全部预设的显示",
+              },
+              React.createElement("input", {
+                type: "checkbox",
+                checked: allVisible,
+                ref: (el) => { if (el) el.indeterminate = someVisible && !allVisible; },
+                disabled: busy !== "",
+                onChange: () => setBuiltinsVisible(bucket.items, !allVisible),
+              }),
+              React.createElement("span", null, bucket.group)
+            ));
+          } else {
+            builtinNodes.push(React.createElement("div", { key: "builtin-group-ungrouped", className: "dag-builtin-group" }, "未分组"));
+          }
+          for (const item of bucket.items) builtinNodes.push(renderBuiltinItem(item));
+        }
+      } else {
+        for (const item of builtinItems) builtinNodes.push(renderBuiltinItem(item));
       }
       const builtinSection = React.createElement(
         "div",
@@ -1297,6 +1334,9 @@ window.__ModuleLoader__.load({
       ".dag-builtin-actions{display:flex;gap:4px;flex:none}",
       ".dag-builtin-hint{opacity:.62;font-size:.88em;line-height:1.4;margin:4px 0 6px}",
       ".dag-builtin-group{font-size:.88em;font-weight:700;opacity:.62;margin:7px 0 2px}",
+      ".dag-builtin-group-toggle{display:flex;align-items:center;gap:6px;cursor:pointer}",
+      ".dag-builtin-group-toggle:hover{opacity:.85}",
+      ".dag-builtin-group-toggle input[type='checkbox']{margin:0;flex:none;accent-color:var(--dsw-alias-button-info-fill,#3b82f6)}",
       ".dag-builtin-item{display:flex;align-items:flex-start;gap:6px;padding:3px 4px;border-radius:6px;cursor:pointer}",
       ".dag-builtin-item:hover{background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.08))}",
       ".dag-builtin-item input[type='checkbox']{margin:2px 0 0;flex:none;accent-color:var(--dsw-alias-button-info-fill,#3b82f6)}",

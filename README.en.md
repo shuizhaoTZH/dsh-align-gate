@@ -174,7 +174,7 @@ States:
 - Outside click, Esc, scroll or resize closes menus; submenus open to the left/right based on available space
 - Opening focuses the first item; ↑/↓ move between items; Esc closes a submenu first, then the menu
 - At `<=720px` the trigger hides the “Direction/Workflow” label and keeps only the current value
-- “Manage presets…” opens a dialog with Direction/Workflow tabs, a built-in visibility section (checkbox shows the preset in the menu; “Show all” / “Restore defaults”; visible count), a custom list (edit/delete) and a form; delete asks for browser confirmation, errors show server validation text, and Esc/backdrop close is disabled while busy
+- “Manage presets…” opens a dialog with Direction/Workflow tabs, a built-in visibility section (each group header is also a checkbox that shows/hides the whole group; “Show all” / “Restore defaults”; visible count), a custom list (edit/delete) and a form; delete asks for browser confirmation, errors show server validation text, and Esc/backdrop close is disabled while busy
 
 #### Write routes
 

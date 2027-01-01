@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.1
+
+- Manager dialog: built-in preset group headers (experiments, Logisim circuits, academic, data, engineering, business, legal, teaching, content, other) are now checkboxes that show/hide the whole group at once, with an indeterminate state when only part of the group is visible.
+
 ## 0.15.0
 
 - Add 19 professional direction presets: academic (paper/literature review, proposal/grant, thesis defense), data (analysis/report, math modeling), engineering (electronics/embedded, mechanical/CAD, civil/structural), business (market/business analysis, finance/audit, product/project), legal (contract review/drafting, compliance/privacy), teaching (lesson plan/slides, exam paper), content (translation/localization, copywriting/scripts), and other (patent, competition).

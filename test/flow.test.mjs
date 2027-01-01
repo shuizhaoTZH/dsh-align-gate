@@ -620,6 +620,8 @@ test('client bundle registers the composer status/switch slot', () => {
   assert.match(source, /groupOrder = \["Logisim 数字电路", "实验", "学术", "数据", "工程", "商业", "法律", "教学", "内容", "其他"\]/)
   assert.match(source, /visible !== false/)
   assert.match(source, /dag-builtin-item/)
+  assert.match(source, /dag-builtin-group-toggle/)
+  assert.match(source, /indeterminate/)
   assert.match(source, /createPortal/)
   assert.match(source, /createPortal\(menuNode, document\.body\)/)
   assert.equal(/setDraft|inputActions|runCommand/.test(source), false)
