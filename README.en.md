@@ -25,6 +25,10 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 | --- | --- |
 | <img src="docs/images/preset-manager-builtins.png" alt="Manage presets built-in visibility" width="420"> | <img src="docs/images/preset-manager-groups.png" alt="Manage presets more groups" width="420"> |
 
+| Choice question card (recommended option + custom answer) |
+| --- |
+| <img src="docs/images/scope-question-card.png" alt="Choice question card" width="420"> |
+
 ## Features
 
 ### Align before work
@@ -39,13 +43,14 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 
 - Directions and workflows are independent and freely combinable; set them via the composer menus or `/align area` and `/align workflow`.
 - **Directions** (`template` field): 28 built-ins — the original experiments (report / design / design+report), Logisim digital circuits (MIPS CPU / timer / memory / general logic), software/plugins, drawings/engineering; plus academic (paper/literature review, proposal/grant, thesis defense), data (analysis/report, math modeling), engineering (electronics/embedded, mechanical/CAD, civil/structural), business (market/business analysis, finance/audit, product/project), legal (contract review/drafting, compliance/privacy), teaching (lesson plan/slides, exam paper), content (translation/localization, copywriting/scripts), and other (patent/search & response, competition/proposal). The menu shows 16 by default (the original 9 plus paper, data analysis, electronics, mechanical, civil, business analysis, contract review); the other 12 can be enabled under “Manage presets…”. Plus “model suggests” and “no direction”. Each adds a short checklist and default material list.
-- **Workflows**: `standard` (default, no extra delivery discipline), `lean` (docs updated once at the end; no automatic commit/push), `consolidate` (final consolidation of multi-round changes), `single` (one authoritative version only), `review` (hard read-only). `standard` is the light default; `review` is the read-only heavy mode. `standard`/`lean`/`consolidate`/`single` all default to local edits and verification only: no automatic `git commit`/`git push`, tag, GitHub Release or npm publish; those actions happen only when the user explicitly asks to “commit”, “push” or “publish”.
-- **Preset management**: “Manage presets…” in each menu opens a dialog to create/edit/delete custom directions and workflows and to toggle which built-in presets appear in the menu (with “Show all” / “Restore defaults”). Hidden means omitted from the menu and the model's selectable-direction list; it does not delete the preset or affect existing sessions, and `/align area <id>` still accepts it. Custom presets and built-in visibility live in `$DSH_HOME/dsh-align-gate/presets.json`, are shared across sessions, and survive restarts. See [Known limitations](#known-limitations) for fields and v1 limits.
+- **Workflows**: `standard` (default, no extra delivery discipline), `lean` (docs updated once at the end; no automatic commit/push), `consolidate` (final consolidation of multi-round changes), `single` (one authoritative version only), `review` (hard read-only). `standard` is the light default; `review` is the read-only heavy mode. `standard`/`lean`/`consolidate`/`single` all default to local edits and verification only: no automatic `git commit`/`git push`, tag, GitHub Release or npm publish; those actions happen only when the user explicitly asks to “commit”, “push” or “publish”. This Git/remote rule is injected once as a global prompt rule (not duplicated in each workflow line) and also applies to custom workflows.
+- **Preset management**: “Manage presets…” in each menu opens a dialog to create/edit/delete custom directions and workflows and to toggle which built-in or custom presets appear in the menu (with “Show all” / “Restore defaults”). Hidden presets can no longer be newly selected via `/align area`, `/align workflow`, POST routes or an explicit `template`; an existing session's current selection remains valid and active, and re-selecting requires enabling it in the dialog first. Hiding does not delete the preset. If everything is hidden, menus keep “none”/the current selection and prompts/lists show an explicit fallback hint. Custom presets and visibility live in `$DSH_HOME/dsh-align-gate/presets.json`, are shared across sessions, and survive restarts. See [Known limitations](#known-limitations) for fields and v1 limits.
 
 ### Gates and safety
 
 - **Engine-level tool gate**: before release, only read-only tools and alignment tools are allowed; enforced by `ctx.tools.guard()`, not by prompt text alone.
 - **`review` is hard read-only**: `review` uses an independent allowlist and blocks writes, modifying commands, subagents and other side-effecting tools even when alignment is released, `preAlignTools` includes write tools, or the session is a subagent.
+- **Optional remote hard gate (off by default)**: with `remoteGuard: true`, shell tools (`pwsh` / `bash`, etc.) are blocked when their command text contains `git push`, `npm publish`, `pnpm publish`, `yarn publish` or `gh release create`; authorize the current session with `/align remote allow`, revoke with `/align remote revoke`, and `/align reset` also clears it. Default off; does not change the prompt flow. It matches command text and does not cover non-shell execution paths.
 - **Scheduled-session auto-exemption**: schedule deliveries mark the session `scheduleExempt` and skip the alignment gate; the next real user message or an explicit alignment toggle restores it. `review` still takes precedence. Disable with `exemptSchedule: false`.
 
 ### Materials and questions
@@ -100,6 +105,7 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 /align status                       show mode, phase, material gate, direction/workflow, stats
 /align stats                        provider usage + plugin injection estimate
 /align standard                     show the current acceptance standard
+/align remote [allow|revoke|status] optional remote hard gate authorization/revoke/status
 /align reset                        clear session override, use global default
 /align default on|off               set runtime global default
 ```
@@ -178,7 +184,7 @@ States:
 - Outside click, Esc, scroll or resize closes menus; submenus open to the left/right based on available space
 - Opening focuses the first item; ↑/↓ move between items; Esc closes a submenu first, then the menu
 - At `<=720px` the trigger hides the “Direction/Workflow” label and keeps only the current value
-- “Manage presets…” opens a dialog with Direction/Workflow tabs, a built-in visibility section (each group header is also a checkbox that shows/hides the whole group; “Show all” / “Restore defaults”; visible count), a custom list (edit/delete) and a form; delete asks for browser confirmation, errors show server validation text, and Esc/backdrop close is disabled while busy
+- “Manage presets…” opens a dialog with Direction/Workflow tabs, a built-in visibility section (each group header is also a checkbox that shows/hides the whole group; “Show all” / “Restore defaults”; visible count), a custom list (visibility checkbox + edit/delete) and a form; delete asks for browser confirmation, errors show server validation text, and Esc/backdrop close is disabled while busy
 
 #### Write routes
 
@@ -217,8 +223,9 @@ When alignment is off:
 `GET /dsh-align-gate/state?sessionId=...` is read-only and polled about every 2.5 s. It returns non-sensitive fields:
 
 - Mode/phase: `mode`, `materialsMode`, `phase` (`off|waiting|restated|open|materials|exempt`), `gateOpen`, `restated`, `pending` (`pre|mid|null`), `scheduleExempt`
-- Selection: `template` (direction id / `auto` / null), `templates` (summary, `group`, `custom`, `visible`; custom entries also include `cardLine` and `defaultMaterials`)
+- Selection: `template` (direction id / `auto` / null), `templates` (summary, `group`, `leaf`, `custom`, `visible`; custom entries also include `cardLine` and `defaultMaterials`)
 - Workflow: `workflow`, `workflows` (summary, `custom`, `visible`; custom entries also include `line` and `reviewOnly`)
+- Menu metadata: `templateGroupOrder`, `templateItemOrder` (host-provided group and item order)
 
 No conversation, material or card text is returned. Controls are disabled without `sessionId`; failures show “上次操作失败，请重试” in the title.
 
@@ -265,6 +272,7 @@ Edit the `align-gate` row config in `cordis.patch.yml` or use the plugin detail/
 | `preAlignTools` | `read, glob, grep, web_search, web_fetch, todo_write, ask_user_question` | Extra read-only/safe tools allowed before release; align tools (including `align_materials`) are always allowed; does not widen the `review` allowlist |
 | `exemptOrigins` | `["subagent"]` | Origins exempt from the alignment gate (subagents cannot show cards; not exempt from `review`) |
 | `exemptSchedule` | `true` | Schedule deliveries (`source.kind=schedule`) auto-exempt from the alignment gate; `false` keeps normal alignment; does not affect `review` |
+| `remoteGuard` | `false` | Optional remote hard gate: blocks shell tools whose command text contains `git push` / `npm publish` / `pnpm publish` / `yarn publish` / `gh release create`; authorize via `/align remote allow`; text matching only, off by default |
 
 ## Token usage and statistics
 
@@ -296,6 +304,8 @@ Edit the `align-gate` row config in `cordis.patch.yml` or use the plugin detail/
 - `lean` / `consolidate` / `single` discipline and the “no automatic commit/push” rule are prompt/acceptance-level, not a hard tool gate; the model may still write docs early, miss a change, or misread push intent, but the prompt requires commit/push/publish only after the user explicitly asks
 - `review` is engine-level read-only (independent fixed allowlist) but still permits read/search/align/todo tools
 - Subagents are exempt from alignment (not `review`); scheduled deliveries auto-exempt alignment when `exemptSchedule: true` and restore on the next real user message; other automation sources need `exemptOrigins` or alignment off
+- Hiding a preset only blocks new selections; it does not clear an existing session's current direction/workflow; hidden presets remain in the registry and state
+- Optional `remoteGuard` matches command text in shell-tool arguments only; it does not cover remote operations initiated inside non-shell tools/scripts and is not a complete security boundary; off by default
 - The persistent requirement card is a compressed summary (~1/4 `maxCardChars` per section); the full restatement remains in the current turn history
 
 ### UI and compatibility
@@ -308,7 +318,7 @@ Edit the `align-gate` row config in `cordis.patch.yml` or use the plugin detail/
 ### Custom presets and data
 
 - v1 custom presets support create/edit/delete only through the dialog/HTTP routes; no import/export, standalone config editor, or ID rename on edit
-- Built-ins are immutable and can only be shown/hidden via the dialog/route; max 50 custom items per kind; invalid legacy entries in `presets.json` are skipped on load
+- Built-ins are immutable and can only be shown/hidden via the dialog/route; custom items can also be shown/hidden; max 50 custom items per kind; invalid legacy entries in `presets.json` are skipped on load
 
 ## Development / test
 

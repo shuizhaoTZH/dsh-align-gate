@@ -25,6 +25,10 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 | --- | --- |
 | <img src="docs/images/preset-manager-builtins.png" alt="管理预设内置预设勾选" width="420"> | <img src="docs/images/preset-manager-groups.png" alt="管理预设更多专业分组" width="420"> |
 
+| 选择题卡（含推荐项与自定义回答） |
+| --- |
+| <img src="docs/images/scope-question-card.png" alt="选择题卡" width="420"> |
+
 ## 功能
 
 ### 开工前对齐
@@ -39,13 +43,14 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 
 - 方向和方式相互独立，可自由组合；通过输入框旁菜单或 `/align area`、`/align workflow` 设置。
 - **方向**（`template` 字段）：内置 28 个方向——原有实验（报告/设计/设计+报告）、Logisim 数字电路（MIPS CPU/码表计时器/存储器/通用逻辑）、软件/插件/程序、图纸/工程；新增学术（论文/文献综述、开题/项目申报、答辩/汇报）、数据（数据分析/报表、数学建模）、工程（电子/嵌入式、机械/CAD、建筑/土木/结构）、商业（市场/商业分析、财务/审计、产品/项目）、法律（合同审查/起草、合规/隐私）、教学（教案/课件、出题/试卷）、内容（翻译/本地化、文案/脚本）、其他（专利/检索答复、竞赛/计划书）。默认菜单显示 16 个（原有 9 个 + 论文、数据分析、电子/嵌入式、机械/CAD、建筑/土木、市场/商业分析、合同审查），其余 12 个内置方向在“管理预设…”中勾选启用。另有“由模型建议”和“不指定方向”。每个方向附带简短检查点和默认材料清单。
-- **工作方式**：`standard` 默认（不启用工作方式）、`lean` 轻量修改（最后补文档，默认不自动提交/推送）、`consolidate` 最终汇编（多轮合并）、`single` 单版交付（只留一个版本）、`review` 只评审（不改文件）。`standard` 是默认轻量模式；`review` 才是只读重模式。`standard`/`lean`/`consolidate`/`single` 都默认只在本地修改和验证，不自动 `git commit`/`git push`、打 tag、创建 GitHub Release 或发布 npm；只有用户明确要求“提交/推送/发布”时才执行对应操作。
-- **预设管理**：从菜单“管理预设…”打开弹窗，可新增、编辑、删除自定义方向与工作方式，也可勾选内置预设是否显示在菜单（支持“全部显示/恢复默认”）。隐藏只影响菜单和模型可选方向清单，不删除预设、不影响已有会话，仍可用 `/align area <id>` 指定。自定义项和内置显示设置保存在 `$DSH_HOME/dsh-align-gate/presets.json`，所有会话共享、重启保留。字段与第一版限制见[已知限制](#已知限制)。
+- **工作方式**：`standard` 默认（不启用工作方式）、`lean` 轻量修改（最后补文档，默认不自动提交/推送）、`consolidate` 最终汇编（多轮合并）、`single` 单版交付（只留一个版本）、`review` 只评审（不改文件）。`standard` 是默认轻量模式；`review` 才是只读重模式。`standard`/`lean`/`consolidate`/`single` 都默认只在本地修改和验证，不自动 `git commit`/`git push`、打 tag、创建 GitHub Release 或发布 npm；只有用户明确要求“提交/推送/发布”时才执行对应操作。该 Git/远程规则作为全局提示统一注入，不写进各工作方式说明，自定义工作方式同样继承。
+- **预设管理**：从菜单“管理预设…”打开弹窗，可新增、编辑、删除自定义方向与工作方式，也可勾选内置或自定义预设是否显示在菜单（支持“全部显示/恢复默认”）。隐藏后不再允许通过 `/align area`、`/align workflow`、POST 路由或新的显式 `template` 选择；已有会话的当前选择保留并继续生效，重新选择需先在弹窗里勾选启用。隐藏不删除预设。若全部隐藏，菜单仍保留“不指定”/当前已选项，提示词和列表会显示兜底提示。自定义项和显示设置保存在 `$DSH_HOME/dsh-align-gate/presets.json`，所有会话共享、重启保留。字段与第一版限制见[已知限制](#已知限制)。
 
 ### 门禁与安全
 
 - **引擎级工具门禁**：未放行前只允许只读工具与对齐工具；由 `ctx.tools.guard()` 强制执行，不是只靠提示词。
 - **只评审硬只读**：`review` 使用独立白名单，即使对齐已放行、`preAlignTools` 配置了写工具或属于子会话，也会拦截写文件、修改命令、子代理等副作用工具。
+- **可选远程硬门禁（默认关闭）**：配置 `remoteGuard: true` 后，shell 工具（`pwsh` / `bash` 等）中的 `git push`、`npm publish`、`pnpm publish`、`yarn publish`、`gh release create` 会被引擎拦截；需在当前会话执行 `/align remote allow` 授权，`/align remote revoke` 撤销，`/align reset` 也会清除授权。默认关闭，不改变现有提示词流程；只基于命令文本匹配，不覆盖非 shell 执行路径。
 - **定时/自动化会话自动豁免**：定时任务投递的会话自动跳过对齐门禁（`scheduleExempt`），下一条普通用户消息或显式切换对齐后恢复；`review` 只读仍优先。可用 `exemptSchedule: false` 关闭。
 
 ### 材料与澄清
@@ -100,6 +105,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 /align status                       查看模式、门禁、材料门禁、方向/方式、本会话统计
 /align stats                        双口径 token 统计
 /align standard                     查看本任务的成果验收标准
+/align remote [allow|revoke|status] 可选远程硬门禁的授权/撤销/状态
 /align reset                        清除会话模式覆盖，回到全局默认
 /align default on|off               设置全局对齐默认（未覆盖的会话生效）
 ```
@@ -178,7 +184,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 - 点击外部、按 Esc、滚动或调整窗口大小会关闭菜单；子菜单根据右侧空间自动向左/右展开
 - 打开菜单时焦点进入第一项，↑/↓ 在菜单项间移动；Esc 先收起子菜单，再关闭菜单
 - 窄屏（`<=720px`）隐藏触发器的“方向/方式”小标签，只保留当前值
-- “管理预设…”打开弹窗，包含“方向 / 工作方式”页签、内置预设勾选区（分组标题本身也可勾选，一键显示/隐藏该组；支持“全部显示/恢复默认”，并显示当前可见数量）、自定义列表（编辑/删除）和表单；删除前浏览器确认，错误直接显示服务端校验信息，操作中禁用遮罩/Esc 关闭
+- “管理预设…”打开弹窗，包含“方向 / 工作方式”页签、内置预设勾选区（分组标题本身也可勾选，一键显示/隐藏该组；支持“全部显示/恢复默认”，并显示当前可见数量）、自定义列表（显示复选框 + 编辑/删除）和表单；删除前浏览器确认，错误直接显示服务端校验信息，操作中禁用遮罩/Esc 关闭
 
 #### 写入接口
 
@@ -217,8 +223,9 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 `GET /dsh-align-gate/state?sessionId=...` 为只读接口，约 2.5 秒轮询。返回以下非敏感字段：
 
 - 模式/阶段：`mode`、`materialsMode`、`phase`（`off|waiting|restated|open|materials|exempt`）、`gateOpen`、`restated`、`pending`（`pre|mid|null`）、`scheduleExempt`
-- 选择：`template`（方向 id / `auto` / null）、`templates`（含 summary、`group`、`custom`、`visible`；自定义项额外含 `cardLine` 与 `defaultMaterials`）
+- 选择：`template`（方向 id / `auto` / null）、`templates`（含 summary、`group`、`leaf`、`custom`、`visible`；自定义项额外含 `cardLine` 与 `defaultMaterials`）
 - 工作方式：`workflow`、`workflows`（含 summary、`custom`、`visible`；自定义项额外含 `line` 与 `reviewOnly`）
+- 菜单元数据：`templateGroupOrder`、`templateItemOrder`（方向分组的展示顺序和组内顺序由宿主下发）
 
 不返回对话、材料或卡片正文。无 `sessionId` 时控件禁用；操作失败时标题提示“上次操作失败，请重试”。
 
@@ -265,6 +272,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 | `preAlignTools` | `read, glob, grep, web_search, web_fetch, todo_write, ask_user_question` | 放行前额外允许的只读/安全工具；对齐工具（含 `align_materials`）始终允许；不会扩大 `review` 白名单 |
 | `exemptOrigins` | `["subagent"]` | 免对齐门禁的会话 origin（子会话不能弹卡；不免 `review`） |
 | `exemptSchedule` | `true` | 定时任务交付（`source.kind=schedule`）的会话自动豁免对齐门禁；`false` 时仍走普通对齐；不影响 `review` 只读门禁 |
+| `remoteGuard` | `false` | 可选远程硬门禁：开启后拦截 shell 工具中的 `git push` / `npm publish` / `pnpm publish` / `yarn publish` / `gh release create`，需 `/align remote allow` 授权；只做命令文本匹配，默认关闭 |
 
 ## 省 token 与统计口径
 
@@ -296,6 +304,8 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 - `lean` / `consolidate` / `single` 的交付纪律及“默认不自动提交/推送”是提示词/验收标准层面的软约束，不是工具硬门禁；模型仍可能提前写文档、漏记变更或误判推送意图，但提示词要求只有用户明确说“提交/推送/发布”时才执行
 - `review` 是引擎级只读拦截（独立固定白名单），但仍放行只读、搜索、对齐、待办类工具
 - `subagent` 会话免对齐门禁（不免 `review`）；定时/自动化交付自动豁免对齐门禁（`exemptSchedule: true` 时），下一条普通用户消息恢复门禁；其它自动化来源需加入 `exemptOrigins` 或关闭该会话对齐
+- 隐藏预设只阻止新选择，不会清除已有会话的当前方向/方式；隐藏项仍保留在注册表和状态里
+- 可选的 `remoteGuard` 只匹配 shell 工具参数里的命令文本，不覆盖非 shell 工具/脚本内部的远程操作，也不是完整的安全边界；默认关闭
 - 持久需求卡是精简版（每段约 1/4 `maxCardChars`），完整复述仍在本轮工具结果/历史里
 
 ### 界面与兼容性
@@ -308,7 +318,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 ### 自定义与数据
 
 - 自定义预设第一版只支持通过弹窗/HTTP 路由增删改；不支持导入导出、独立配置编辑器页面或编辑时改 ID
-- 内置方向/工作方式不可编辑或删除，只能通过弹窗/路由勾选是否显示；每类最多 50 个自定义项；`presets.json` 中不合法的旧条目加载时会被忽略
+- 内置方向/工作方式不可编辑或删除，只能通过弹窗/路由勾选是否显示；自定义项同样可以显示/隐藏；每类最多 50 个自定义项；`presets.json` 中不合法的旧条目加载时会被忽略
 
 ## 开发 / 测试
 

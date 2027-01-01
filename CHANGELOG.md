@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.17.0
+
+- Make the Git/remote-operation rule a single global prompt injection (`buildProtocol`, `SHORT_PROTOCOL`, and `offTemplateText` when non-empty); remove it from the `standard`/`lean`/`consolidate`/`single` workflow lines so it is not duplicated and custom workflows inherit it.
+- Add visibility controls for custom presets as well as built-ins: `presets.json` v3 stores `hiddenCustom`; the manager shows a visibility checkbox for each custom item, and `POST /presets/visibility` accepts all current preset ids (built-in + custom). Hidden still means omitted from menus/prompts, not deleted or disabled; reset restores built-in defaults and shows all custom presets.
+- Move direction grouping/order out of client text parsing: built-in templates carry explicit `leaf` values, state includes `templateGroupOrder`/`templateItemOrder`, and the client no longer splits labels or hard-codes group/item order. Custom labels with `" · "` and no group are normalized on the host.
+- Built-in direction labels are now derived from `group` + `leaf` in `TEMPLATES` (no duplicated group prefix stored); client interaction helpers and tests cover menu filtering, hidden current selections, group half-state and visibility toggles. Empty visible preset lists now produce explicit fallback text in prompts, command listings and manager hints instead of blank lists.
+- Hidden presets can no longer be newly selected via `/align area`, `/align workflow`, POST routes or an explicit `align_restate.template`; an existing session's current selection remains valid. API routes return `hidden-template` / `hidden-workflow` with 400.
+- Add optional `remoteGuard` config (default `false`): a tool guard that blocks shell-tool command text containing `git push`, `npm publish`, `pnpm publish`, `yarn publish` or `gh release create` until the session runs `/align remote allow`; `/align remote revoke` and `/align reset` clear the authorization. It matches command text only and does not cover non-shell execution paths.
+- Add a choice-question-card preview image (`docs/images/scope-question-card.png`) to both READMEs.
+- Tests/docs updated; 39 tests passing. Version bumped to 0.17.0.
+
 ## 0.16.0
 
 - Add a shared Git/remote-operation rule to `standard`, `lean`, `consolidate` and `single`, and to both the waiting and released prompt protocols: changes are local-only by default. The agent must not `git commit`, `git push`, tag, create a GitHub Release or publish to npm unless the user explicitly asks to commit, push or publish; a plain “make a version / modify / add” leaves changes uncommitted and unpushed.

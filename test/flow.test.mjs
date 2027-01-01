@@ -124,9 +124,8 @@ test('workflows and standing prompts default to no automatic git commit/push', a
   assert.ok(protocol.includes(GIT_POLICY_LINE))
   assert.ok(SHORT_PROTOCOL.includes(GIT_POLICY_LINE))
   for (const id of ['standard', 'lean', 'consolidate', 'single']) {
-    assert.ok(getWorkflow(id).line.includes(GIT_POLICY_LINE), `${id} includes the git/remote policy`)
-    assert.match(getWorkflow(id).line, /不自动执行 git commit、git push/)
-    assert.match(getWorkflow(id).line, /明确要求“推送\/push”时才先验证再提交并推送/)
+    assert.equal(getWorkflow(id).line.includes(GIT_POLICY_LINE), false, `${id} does not duplicate the git/remote policy in its line`)
+    assert.equal(getWorkflow(id).line.includes('Git/远程操作'), false)
   }
   assert.equal(getWorkflow('review').reviewOnly, true)
 
@@ -135,8 +134,52 @@ test('workflows and standing prompts default to no automatic git commit/push', a
   const cmd = h.commands.get('align')
   await cmd.handler({ agent: h.agent, rawInput: 'workflow lean' })
   await cmd.handler({ agent: h.agent, rawInput: 'off' })
-  assert.match(h.section.text({ session: h.session }), /默认只在本地修改和验证/)
-  assert.match(h.section.text({ session: h.session }), /不自动执行 git commit、git push/)
+  const offText = h.section.text({ session: h.session })
+  assert.match(offText, /默认只在本地修改和验证/)
+  assert.match(offText, /不自动执行 git commit、git push/)
+  assert.equal(offText.split(GIT_POLICY_LINE).length - 1, 1, 'global git policy appears exactly once')
+})
+
+test('optional remoteGuard blocks remote shell commands until /align remote allow', async () => {
+  const h = makeHarness({ config: { remoteGuard: true } })
+  const cmd = h.commands.get('align')
+  await cmd.handler({ agent: h.agent, rawInput: 'off' })
+  const check = (name, command) => {
+    for (const fn of h.guards) {
+      const result = fn({ agent: h.agent, name, arguments: { command } })
+      if (typeof result === 'string') return result
+    }
+    return undefined
+  }
+  assert.match(check('pwsh', 'git push origin main'), /远程操作硬门禁/)
+  assert.match(check('pwsh', 'git -C repo push origin main'), /远程操作硬门禁/)
+  assert.match(check('pwsh', 'npm publish --otp=123456'), /远程操作硬门禁/)
+  assert.match(check('bash', 'gh release create v0.17.0'), /远程操作硬门禁/)
+  assert.equal(check('pwsh', 'git status'), undefined)
+  assert.equal(check('read', 'git push'), undefined)
+
+  let r = await cmd.handler({ agent: h.agent, rawInput: 'remote status' })
+  assert.equal(r.kind, 'success')
+  assert.match(r.text, /远程硬门禁：开/)
+  r = await cmd.handler({ agent: h.agent, rawInput: 'remote allow' })
+  assert.equal(r.kind, 'success')
+  assert.equal(check('pwsh', 'git push origin main'), undefined)
+  r = await cmd.handler({ agent: h.agent, rawInput: 'remote revoke' })
+  assert.equal(r.kind, 'success')
+  assert.match(check('pwsh', 'git push origin main'), /远程操作硬门禁/)
+  await cmd.handler({ agent: h.agent, rawInput: 'remote allow' })
+  await cmd.handler({ agent: h.agent, rawInput: 'reset' })
+  assert.match(check('pwsh', 'git push origin main'), /远程操作硬门禁/, 'reset clears remote authorization')
+
+  const defaultHarness = makeHarness()
+  const defaultCmd = defaultHarness.commands.get('align')
+  await defaultCmd.handler({ agent: defaultHarness.agent, rawInput: 'off' })
+  let defaultDenial = ''
+  for (const fn of defaultHarness.guards) {
+    const result = fn({ agent: defaultHarness.agent, name: 'pwsh', arguments: { command: 'git push origin main' } })
+    if (typeof result === 'string') defaultDenial = result
+  }
+  assert.equal(defaultDenial, '', 'remoteGuard is off by default')
 })
 
 test('gate: locked until restate + gate confirmed; new message relocks; continuation keeps it open', async () => {
@@ -638,10 +681,13 @@ test('client bundle registers the composer status/switch slot', () => {
   assert.match(source, /管理预设/)
   assert.match(source, /dag-picker/)
   assert.match(source, /dag-submenu/)
-  assert.match(source, /groupOrder = \["Logisim 数字电路", "实验", "学术", "数据", "工程", "商业", "法律", "教学", "内容", "其他"\]/)
+  assert.match(source, /state\.templateGroupOrder/)
+  assert.match(source, /state\.templateItemOrder/)
+  assert.equal(source.includes('splitTemplateLabel'), false)
   assert.match(source, /visible !== false/)
   assert.match(source, /dag-builtin-item/)
   assert.match(source, /dag-builtin-group-toggle/)
+  assert.match(source, /dag-manage-check/)
   assert.match(source, /indeterminate/)
   assert.match(source, /createPortal/)
   assert.match(source, /createPortal\(menuNode, document\.body\)/)
@@ -688,6 +734,86 @@ test('client bundle registers the composer status/switch slot', () => {
   assert.equal(slots[0].def.id, 'dsh-align-gate-switch')
   assert.equal(typeof slots[0].render, 'function')
   assert.equal(slots[0].render({ sessionId: 's1' }) === undefined, true)
+})
+
+test('client interaction helpers: menu filtering, hidden current, group half-state and visibility toggles', () => {
+  let registration
+  const fakeWindow = {
+    __ModuleLoader__: {
+      load(def) { registration = def },
+    },
+  }
+  const source = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  new Function('window', source)(fakeWindow)
+  const fakeReact = {
+    createElement() {},
+    useState() {},
+    useEffect() {},
+    useRef() {},
+    useCallback() {},
+  }
+  const mod = registration.factory((name) => {
+    if (name === 'react') return { default: fakeReact }
+    if (name === 'react-dom') return { createPortal(node) { return node } }
+    throw new Error('unexpected client dependency: ' + name)
+  })
+  const api = mod.__test
+  assert.ok(api)
+
+  const templates = [
+    { id: 'a1', label: '组A · A1', leaf: 'A1', group: '组A', summary: 'a1', visible: true },
+    { id: 'a2', label: '组A · A2', leaf: 'A2', group: '组A', summary: 'a2', visible: false },
+    { id: 'b1', label: '组B · B1', leaf: 'B1', group: '组B', summary: 'b1', visible: true },
+    { id: 'c', label: 'C', leaf: 'C', group: null, summary: 'c', visible: true },
+    { id: 'hidden-current', label: '组C · HC', leaf: 'HC', group: '组C', summary: 'hc', visible: false },
+  ]
+  const state = {
+    mode: 'on', template: 'hidden-current',
+    templateGroupOrder: ['组B', '组A'],
+    templateItemOrder: { '组A': ['A2', 'A1'] },
+  }
+  const rows = api.buildDirectionRows(templates, state)
+  const groupRows = rows.filter((row) => row.kind === 'group')
+  assert.deepEqual(groupRows.map((row) => row.label), ['组B', '组A'])
+  assert.deepEqual(groupRows.find((row) => row.label === '组A').items.map((item) => item.id), ['a1'])
+  assert.equal(groupRows.find((row) => row.label === '组A').items[0].label, 'A1')
+  const hiddenCurrent = rows.find((row) => row.kind === 'item' && row.id === 'hidden-current')
+  assert.ok(hiddenCurrent)
+  assert.equal(hiddenCurrent.label, 'HC')
+  const emptyRows = api.buildDirectionRows(templates.map((tpl) => ({ ...tpl, visible: false })), { mode: 'on', template: null })
+  assert.equal(emptyRows.some((row) => row.kind === 'group'), false)
+  assert.deepEqual(emptyRows.filter((row) => row.kind === 'item').map((row) => row.id), ['none', 'auto'])
+
+  const workflowOptions = api.buildWorkflowOptions([
+    { id: 'standard', visible: false, label: '默认' },
+    { id: 'lean', visible: true, label: '轻量' },
+  ], { workflow: 'standard' })
+  assert.deepEqual(workflowOptions.map((wf) => wf.id), ['lean', 'standard'])
+  assert.equal(workflowOptions[1].label, '默认')
+
+  const groups = api.buildPresetGroups('template', [
+    { id: 'ga1', group: '组A', visible: true },
+    { id: 'ga2', group: '组A', visible: false },
+    { id: 'gb1', group: '组B', visible: false },
+    { id: 'gb2', group: '组B', visible: false },
+  ])
+  const groupA = groups.find((group) => group.group === '组A')
+  const groupB = groups.find((group) => group.group === '组B')
+  assert.equal(groupA.allVisible, false)
+  assert.equal(groupA.someVisible, true)
+  assert.equal(groupA.indeterminate, true)
+  assert.equal(groupB.allVisible, false)
+  assert.equal(groupB.someVisible, false)
+  assert.equal(groupB.indeterminate, false)
+
+  const items = [
+    { id: 'b1', visible: true },
+    { id: 'b2', visible: false },
+    { id: 'c1', visible: true },
+    { id: 'c2', visible: false },
+  ]
+  assert.deepEqual(api.nextVisibleIds(items, [items[0]], false), ['c1'])
+  assert.deepEqual(api.nextVisibleIds(items, [items[1], items[3]], true), ['b1', 'c1', 'b2', 'c2'])
 })
 
 test('POST /dsh-align-gate/toggle switches modes without touching drafts and rejects unsafe requests', async () => {
@@ -1202,7 +1328,7 @@ test('custom preset CRUD: create/edit/delete areas and workflows, built-ins prot
   assert.equal(r.code, 404)
 })
 
-test('built-in preset visibility hides extra entries from menus/prompts, persists, and keeps hidden ids selectable', async () => {
+test('preset visibility hides entries from menus/prompts, rejects new hidden selections, and keeps existing selections', async () => {
   const h = makeHarness()
   const callPost = async (routePath, body) => {
     const route = h.routes.find((entry) => entry.path === routePath)
@@ -1246,6 +1372,14 @@ test('built-in preset visibility hides extra entries from menus/prompts, persist
   assert.equal(byId(state, 'paper-writing').visible, true)
   assert.equal(byId(state, 'research-proposal').visible, false)
   assert.equal(byId(state, 'thesis-defense').visible, false)
+  assert.equal(byId(state, 'paper-writing').leaf, '论文/文献综述')
+  assert.equal(state.templateGroupOrder[0], 'Logisim 数字电路')
+  assert.deepEqual(state.templateItemOrder['实验'], ['实验设计', '实验报告', '设计+报告'])
+  for (const id of templateIds()) {
+    const tpl = getTemplate(id)
+    if (!tpl || tpl.custom === true) continue
+    assert.equal(tpl.label, tpl.group ? `${tpl.group} · ${tpl.leaf}` : tpl.leaf, `${id} label matches group + leaf`)
+  }
   assert.equal(state.templates.filter((tpl) => tpl.visible).length, 16)
   assert.equal(state.templates.filter((tpl) => !tpl.visible).length, 12)
   assert.equal(state.workflows.every((wf) => wf.visible === true), true)
@@ -1261,7 +1395,7 @@ test('built-in preset visibility hides extra entries from menus/prompts, persist
   assert.equal(r.code, 200)
   assert.equal(byId(r.json.state, 'research-proposal').visible, true)
   const presetsFile = readPresetsFile()
-  assert.equal(presetsFile.version, 2)
+  assert.equal(presetsFile.version, 3)
   assert.ok(presetsFile.visibleBuiltins.templates.includes('research-proposal'))
   assert.match(h.section.text({ session: h.session }), /research-proposal/, 'newly enabled preset appears without reload')
 
@@ -1272,11 +1406,18 @@ test('built-in preset visibility hides extra entries from menus/prompts, persist
   assert.equal(byId(r.json.state, 'paper-writing').visible, false)
   assert.doesNotMatch(h.section.text({ session: h.session }), /paper-writing/)
 
-  // Hidden built-ins stay valid ids: the command still selects them and the card uses them.
+  // Hidden built-ins cannot be newly selected via command or API.
   const cmd = h.commands.get('align')
   const selected = await cmd.handler({ agent: h.agent, rawInput: 'area paper-writing' })
-  assert.equal(selected.kind, 'success')
-  assert.equal(JSON.parse(fs.readFileSync(path.join(h.dir, 'state.json'), 'utf8')).sessions.s1.template, 'paper-writing')
+  assert.equal(selected.kind, 'error')
+  assert.match(selected.text, /当前已隐藏/)
+  r = await callPost(TEMPLATE_ROUTE, { sessionId: 's1', template: 'paper-writing' })
+  assert.equal(r.code, 400)
+  assert.equal(r.json.reason, 'hidden-template')
+  const restate = h.tools.get(TOOL_RESTATE)
+  const hiddenRestate = await restate.execute({ ...restateArgs, template: 'paper-writing' }, h.exec())
+  assert.equal(hiddenRestate.status, 'bad_arguments')
+  assert.match(hiddenRestate.message, /当前已隐藏/)
 
   // Persisted across plugin reload (new apply on the same storage dir).
   const h2 = makeHarness({ dir: h.dir })
@@ -1300,6 +1441,107 @@ test('built-in preset visibility hides extra entries from menus/prompts, persist
   r = await callPost(PRESET_VISIBILITY_ROUTE, { sessionId: 's1', kind: 'workflow', reset: true })
   assert.equal(r.code, 200)
   assert.equal(r.json.state.workflows.every((wf) => wf.visible === true), true)
+
+  // Custom presets can be hidden too; an already-selected hidden custom id stays valid.
+  r = await callPost(PRESET_SAVE_ROUTE, {
+    sessionId: 's1', kind: 'template',
+    preset: {
+      id: 'my-area', label: '我的方向', summary: '自定义方向说明', cardLine: '核对自定义检查点',
+      defaultMaterials: [{ label: '自定义规范', status: 'missing' }],
+    },
+  })
+  assert.equal(r.code, 200)
+  assert.equal(byId(r.json.state, 'my-area').visible, true)
+  const presetArea = await cmd.handler({ agent: h.agent, rawInput: 'area my-area' })
+  assert.equal(presetArea.kind, 'success')
+  const visibleTemplatesWithoutCustom = r.json.state.templates
+    .filter((tpl) => tpl.visible).map((tpl) => tpl.id).filter((id) => id !== 'my-area')
+  r = await callPost(PRESET_VISIBILITY_ROUTE, { sessionId: 's1', kind: 'template', visible: visibleTemplatesWithoutCustom })
+  assert.equal(r.code, 200)
+  assert.equal(byId(r.json.state, 'my-area').visible, false)
+  assert.ok(readPresetsFile().hiddenCustom.templates.includes('my-area'))
+  assert.equal(JSON.parse(fs.readFileSync(path.join(h.dir, 'state.json'), 'utf8')).sessions.s1.template, 'my-area')
+  const sameHiddenArea = await cmd.handler({ agent: h.agent, rawInput: 'area my-area' })
+  assert.equal(sameHiddenArea.kind, 'success', 'current hidden custom selection remains usable')
+  r = await callPost(PRESET_VISIBILITY_ROUTE, { sessionId: 's1', kind: 'template', reset: true })
+  assert.equal(r.code, 200)
+  assert.equal(byId(r.json.state, 'my-area').visible, true)
+  assert.deepEqual(readPresetsFile().hiddenCustom.templates, [])
+
+  r = await callPost(PRESET_SAVE_ROUTE, {
+    sessionId: 's1', kind: 'workflow',
+    preset: { id: 'my-flow', label: '我的方式', summary: '自定义方式', line: '只做描述' },
+  })
+  assert.equal(r.code, 200)
+  assert.equal(r.json.state.workflows.find((wf) => wf.id === 'my-flow').visible, true)
+  const presetWorkflow = await cmd.handler({ agent: h.agent, rawInput: 'workflow my-flow' })
+  assert.equal(presetWorkflow.kind, 'success')
+  const visibleWorkflowsWithoutCustom = r.json.state.workflows
+    .filter((wf) => wf.visible).map((wf) => wf.id).filter((id) => id !== 'my-flow')
+  r = await callPost(PRESET_VISIBILITY_ROUTE, { sessionId: 's1', kind: 'workflow', visible: visibleWorkflowsWithoutCustom })
+  assert.equal(r.code, 200)
+  assert.equal(r.json.state.workflows.find((wf) => wf.id === 'my-flow').visible, false)
+  assert.ok(readPresetsFile().hiddenCustom.workflows.includes('my-flow'))
+  assert.equal(JSON.parse(fs.readFileSync(path.join(h.dir, 'state.json'), 'utf8')).sessions.s1.workflow, 'my-flow')
+  const sameHiddenFlow = await cmd.handler({ agent: h.agent, rawInput: 'workflow my-flow' })
+  assert.equal(sameHiddenFlow.kind, 'success', 'current hidden workflow selection remains usable')
+  r = await callPost(PRESET_VISIBILITY_ROUTE, { sessionId: 's1', kind: 'workflow', reset: true })
+  assert.equal(r.code, 200)
+  assert.equal(r.json.state.workflows.find((wf) => wf.id === 'my-flow').visible, true)
+})
+
+test('empty visible preset lists produce explicit fallbacks in prompts and command lists', async () => {
+  const h = makeHarness()
+  const call = async (routePath, body) => {
+    const route = h.routes.find((entry) => entry.path === routePath)
+    assert.ok(route, `route ${routePath} registered`)
+    const res = {
+      code: 0,
+      headers: {},
+      body: '',
+      writeHead(code, headers) { this.code = code; this.headers = headers || {} },
+      end(chunk) { this.body = chunk === undefined ? '' : String(chunk) },
+    }
+    const req = {
+      method: 'POST',
+      url: routePath,
+      headers: { 'content-type': 'application/json', 'x-dsh-align-gate': '1' },
+      async *[Symbol.asyncIterator]() {
+        if (body !== undefined) yield Buffer.from(JSON.stringify(body))
+      },
+    }
+    await route.handler(req, res)
+    return { ...res, json: res.body ? JSON.parse(res.body) : null }
+  }
+  let r = await call(PRESET_VISIBILITY_ROUTE, { sessionId: 's1', kind: 'template', visible: [] })
+  assert.equal(r.code, 200)
+  assert.equal(r.json.state.templates.every((tpl) => tpl.visible === false), true)
+  assert.match(buildProtocol(resolveConfig({}), { templates: [] }), /当前没有可见方向/)
+  assert.match(h.section.text({ session: h.session }), /当前没有可见方向/)
+
+  const cmd = h.commands.get('align')
+  await cmd.handler({ agent: h.agent, rawInput: 'area auto' })
+  assert.match(h.section.text({ session: h.session }), /当前没有可见方向/)
+  const areaList = await cmd.handler({ agent: h.agent, rawInput: 'area' })
+  assert.equal(areaList.kind, 'success')
+  assert.match(areaList.text, /当前没有可见方向/)
+  assert.match(areaList.text, /个预设已隐藏/)
+  const unknownArea = await cmd.handler({ agent: h.agent, rawInput: 'area not-visible' })
+  assert.equal(unknownArea.kind, 'error')
+  assert.match(unknownArea.text, /当前没有可见方向/)
+
+  r = await call(PRESET_VISIBILITY_ROUTE, { sessionId: 's1', kind: 'workflow', visible: [] })
+  assert.equal(r.code, 200)
+  assert.equal(r.json.state.workflows.every((wf) => wf.visible === false), true)
+  const workflowList = await cmd.handler({ agent: h.agent, rawInput: 'workflow' })
+  assert.equal(workflowList.kind, 'success')
+  assert.match(workflowList.text, /当前没有可见工作方式/)
+  assert.match(workflowList.text, /个工作方式已隐藏/)
+  const hiddenWorkflow = await cmd.handler({ agent: h.agent, rawInput: 'workflow lean' })
+  assert.equal(hiddenWorkflow.kind, 'error')
+  assert.match(hiddenWorkflow.text, /当前已隐藏/)
+  const currentWorkflow = await cmd.handler({ agent: h.agent, rawInput: 'workflow standard' })
+  assert.equal(currentWorkflow.kind, 'success', 'current hidden workflow remains selected')
 })
 
 test('scheduled deliveries auto-exempt alignment; real user message restores the gate; review stays read-only', async () => {

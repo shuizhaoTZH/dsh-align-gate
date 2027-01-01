@@ -228,13 +228,6 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function splitTemplateLabel(label) {
-      const text = String(label || "");
-      const at = text.indexOf(" · ");
-      if (at < 0) return { group: "", leaf: text };
-      return { group: text.slice(0, at), leaf: text.slice(at + 3) };
-    }
-
     function shortWorkflowLabel(label) {
       const text = String(label || "");
       return text.replace(/（[^）]*）\s*$/, "").trim() || text;
@@ -591,17 +584,15 @@ window.__ModuleLoader__.load({
         },
         { kind: "sep" },
       ];
-      const groupOrder = ["Logisim 数字电路", "实验", "学术", "数据", "工程", "商业", "法律", "教学", "内容", "其他"];
-      const itemOrder = {
-        "实验": ["实验设计", "实验报告", "设计+报告"],
-        "Logisim 数字电路": ["MIPS CPU", "码表/计时器", "存储器", "通用数字逻辑"],
-      };
+      const groupOrder = state && Array.isArray(state.templateGroupOrder) ? state.templateGroupOrder : [];
+      const itemOrder = state && state.templateItemOrder && typeof state.templateItemOrder === "object"
+        ? state.templateItemOrder
+        : {};
       const groups = new Map();
       const flat = [];
       for (const tpl of list) {
-        const parts = splitTemplateLabel(tpl.label);
-        const group = tpl.group || parts.group;
-        const leaf = parts.leaf || tpl.label;
+        const group = tpl.group || "";
+        const leaf = tpl.leaf || tpl.label;
         if (group) {
           let g = groups.get(group);
           if (!g) {
@@ -642,11 +633,57 @@ window.__ModuleLoader__.load({
         rows.push({
           kind: "item",
           id: state.template,
-          label: current ? current.label : state.template,
+          label: current ? (current.leaf || current.label) : state.template,
           summary: current ? (current.summary || "当前方向") : "未知方向 id",
         });
       }
       return rows;
+    }
+
+    /** Workflow menu options: visible entries plus a hidden current selection. */
+    function buildWorkflowOptions(workflows, state) {
+      const all = Array.isArray(workflows) ? workflows : [];
+      const visible = all.filter((wf) => wf.visible !== false);
+      if (!state || !state.workflow || visible.some((wf) => wf.id === state.workflow)) return visible;
+      const current = all.find((wf) => wf.id === state.workflow);
+      return [...visible, current || { id: state.workflow, label: state.workflow, summary: "" }];
+    }
+
+    /** Built-in direction groups with checked/partial state for the manager. */
+    function buildPresetGroups(kind, items) {
+      const list = Array.isArray(items) ? items : [];
+      if (kind !== "template") return [];
+      const groups = [];
+      const map = new Map();
+      for (const item of list) {
+        const group = item.group || "";
+        const key = group || "__ungrouped__";
+        let bucket = map.get(key);
+        if (!bucket) {
+          bucket = { key, group, items: [] };
+          map.set(key, bucket);
+          groups.push(bucket);
+        }
+        bucket.items.push(item);
+      }
+      return groups.map((bucket) => {
+        const allVisible = bucket.items.every((x) => x.visible !== false);
+        const someVisible = bucket.items.some((x) => x.visible !== false);
+        return { ...bucket, allVisible, someVisible, indeterminate: someVisible && !allVisible };
+      });
+    }
+
+    /** Next visible-id list after toggling one item or a group. */
+    function nextVisibleIds(items, toggled, visible) {
+      const next = (Array.isArray(items) ? items : [])
+        .filter((x) => x.visible !== false)
+        .map((x) => x.id);
+      for (const item of Array.isArray(toggled) ? toggled : []) {
+        const index = next.indexOf(item.id);
+        if (visible && index < 0) next.push(item.id);
+        if (!visible && index >= 0) next.splice(index, 1);
+      }
+      return next;
     }
 
     function emptyPresetForm(kind) {
@@ -798,6 +835,8 @@ window.__ModuleLoader__.load({
       const customItems = source.filter((item) => item.custom === true);
       const builtinItems = source.filter((item) => item.custom !== true);
       const visibleBuiltinCount = builtinItems.filter((item) => item.visible !== false).length;
+      const visibleCustomCount = customItems.filter((item) => item.visible !== false).length;
+      const noVisibleItems = visibleBuiltinCount === 0 && visibleCustomCount === 0;
       const changeVisibility = async (visibleIds, reset) => {
         if (busy) return;
         setBusy("visibility");
@@ -810,18 +849,10 @@ window.__ModuleLoader__.load({
         }
         if (result.state && typeof props.onState === "function") props.onState(result.state);
       };
-      const setBuiltinsVisible = (items, visible) => {
-        const nextVisible = builtinItems.filter((x) => x.visible !== false).map((x) => x.id);
-        for (const item of items) {
-          const index = nextVisible.indexOf(item.id);
-          if (visible && index < 0) nextVisible.push(item.id);
-          if (!visible && index >= 0) nextVisible.splice(index, 1);
-        }
-        return changeVisibility(nextVisible, false);
-      };
-      const setBuiltinVisible = (item, visible) => setBuiltinsVisible([item], visible);
+      const setItemsVisible = (items, visible) => changeVisibility(nextVisibleIds(source, items, visible), false);
+      const setItemVisible = (item, visible) => setItemsVisible([item], visible);
       const renderBuiltinItem = (item) => {
-        const leaf = kind === "template" ? (splitTemplateLabel(item.label).leaf || item.label) : item.label;
+        const leaf = kind === "template" ? (item.leaf || item.label) : item.label;
         return React.createElement(
           "label",
           { key: "builtin-" + item.id, className: "dag-builtin-item", title: item.summary || item.label },
@@ -829,7 +860,7 @@ window.__ModuleLoader__.load({
             type: "checkbox",
             checked: item.visible !== false,
             disabled: busy !== "",
-            onChange: (ev) => setBuiltinVisible(item, ev.target.checked),
+            onChange: (ev) => setItemVisible(item, ev.target.checked),
           }),
           React.createElement(
             "span",
@@ -841,23 +872,8 @@ window.__ModuleLoader__.load({
       };
       const builtinNodes = [];
       if (kind === "template") {
-        const groups = [];
-        const groupMap = new Map();
-        for (const item of builtinItems) {
-          const group = item.group || splitTemplateLabel(item.label).group || "";
-          const key = group || "__ungrouped__";
-          let bucket = groupMap.get(key);
-          if (!bucket) {
-            bucket = { key, group, items: [] };
-            groupMap.set(key, bucket);
-            groups.push(bucket);
-          }
-          bucket.items.push(item);
-        }
-        for (const bucket of groups) {
+        for (const bucket of buildPresetGroups(kind, builtinItems)) {
           if (bucket.group) {
-            const allVisible = bucket.items.every((x) => x.visible !== false);
-            const someVisible = bucket.items.some((x) => x.visible !== false);
             builtinNodes.push(React.createElement(
               "label",
               {
@@ -867,10 +883,10 @@ window.__ModuleLoader__.load({
               },
               React.createElement("input", {
                 type: "checkbox",
-                checked: allVisible,
-                ref: (el) => { if (el) el.indeterminate = someVisible && !allVisible; },
+                checked: bucket.allVisible,
+                ref: (el) => { if (el) el.indeterminate = bucket.indeterminate; },
                 disabled: busy !== "",
-                onChange: () => setBuiltinsVisible(bucket.items, !allVisible),
+                onChange: () => setItemsVisible(bucket.items, !bucket.allVisible),
               }),
               React.createElement("span", null, bucket.group)
             ));
@@ -895,8 +911,8 @@ window.__ModuleLoader__.load({
             React.createElement("button", {
               type: "button",
               className: "dag-mini-btn",
-              disabled: busy !== "" || visibleBuiltinCount === builtinItems.length,
-              onClick: () => changeVisibility(builtinItems.map((x) => x.id), false),
+              disabled: busy !== "" || (visibleBuiltinCount === builtinItems.length && visibleCustomCount === customItems.length),
+              onClick: () => changeVisibility(source.map((x) => x.id), false),
             }, "全部显示"),
             React.createElement("button", {
               type: "button",
@@ -909,7 +925,8 @@ window.__ModuleLoader__.load({
         React.createElement(
           "div",
           { className: "dag-builtin-hint" },
-          "已显示 " + visibleBuiltinCount + " / " + builtinItems.length + "；隐藏只影响菜单和模型可选方向，已有会话不受影响。"
+          "已显示：内置 " + visibleBuiltinCount + " / " + builtinItems.length + "，自定义 " + visibleCustomCount + " / " + customItems.length + "；隐藏只影响菜单和模型可选清单，不删除预设，已有会话不受影响。" +
+          (noVisibleItems ? " 当前没有可见项；菜单只保留“不指定”/当前已选项，建议至少勾选一项。" : "")
         ),
         builtinNodes.length > 0
           ? builtinNodes
@@ -949,6 +966,15 @@ window.__ModuleLoader__.load({
           : customItems.map((item) => React.createElement(
             "div",
             { key: item.id, className: "dag-manage-item", "data-editing": editingId === item.id ? "true" : "false" },
+            React.createElement("input", {
+              type: "checkbox",
+              className: "dag-manage-check",
+              checked: item.visible !== false,
+              disabled: busy !== "",
+              "aria-label": "显示/隐藏 " + item.label,
+              title: "勾选后显示在菜单；隐藏不会删除该项",
+              onChange: (ev) => setItemVisible(item, ev.target.checked),
+            }),
             React.createElement(
               "div",
               { className: "dag-manage-item-text" },
@@ -1046,7 +1072,7 @@ window.__ModuleLoader__.load({
             list,
             formBlock
           ),
-          React.createElement("div", { className: "dag-modal-foot" }, "内置预设不可编辑或删除，只能勾选是否在菜单显示；自定义项和显示设置保存在本地 presets.json，所有会话共享。")
+          React.createElement("div", { className: "dag-modal-foot" }, "隐藏=不在菜单和模型可选清单显示，不删除预设，也不影响已有会话；内置预设不可编辑或删除；自定义项与显示设置保存在本地 presets.json，所有会话共享。")
         )
       );
       return portalReady ? createPortal(modal, document.body) : modal;
@@ -1132,17 +1158,9 @@ window.__ModuleLoader__.load({
       if (!stateKnown) templateDisplay = "—";
       else if (state.template === "auto") templateDisplay = "由模型建议";
       else if (state.template) {
-        templateDisplay = currentTemplate ? splitTemplateLabel(currentTemplate.label).leaf : state.template;
+        templateDisplay = currentTemplate ? (currentTemplate.leaf || currentTemplate.label) : state.template;
       }
-      const visibleWorkflows = availableWorkflows.filter((wf) => wf.visible !== false);
-      const workflowOptions = stateKnown
-        ? [
-          ...visibleWorkflows,
-          ...(state.workflow && !visibleWorkflows.some((wf) => wf.id === state.workflow)
-            ? [availableWorkflows.find((wf) => wf.id === state.workflow) || { id: state.workflow, label: state.workflow, summary: "" }]
-            : []),
-        ]
-        : [];
+      const workflowOptions = stateKnown ? buildWorkflowOptions(availableWorkflows, state) : [];
       const workflowValue = stateKnown && state.workflow ? state.workflow : "standard";
       const currentWorkflow = availableWorkflows.find((wf) => wf.id === workflowValue);
       const workflowDisplay = !stateKnown
@@ -1345,6 +1363,7 @@ window.__ModuleLoader__.load({
       ".dag-builtin-id{opacity:.55;font-size:.86em;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".dag-manage-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.28));border-radius:8px;margin-bottom:5px}",
       ".dag-manage-item[data-editing='true']{border-color:var(--dsw-alias-brand-primary,currentColor)}",
+      ".dag-manage-check{flex:none;margin:0;accent-color:var(--dsw-alias-button-info-fill,#3b82f6)}",
       ".dag-manage-item-text{display:flex;flex-direction:column;min-width:0;gap:1px}",
       ".dag-manage-item-label{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".dag-manage-item-id{opacity:.62;font-size:.88em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
@@ -1414,6 +1433,7 @@ window.__ModuleLoader__.load({
 
     exports.apply = apply;
     exports.inject = inject;
+    exports.__test = { buildDirectionRows, buildWorkflowOptions, buildPresetGroups, nextVisibleIds };
     return module.exports;
   },
 });

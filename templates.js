@@ -7,12 +7,12 @@
 export const TEMPLATE_NONE = 'none'
 export const TEMPLATE_AUTO = 'auto'
 
-/** Areas / domain presets. `template` remains the wire/state field for compatibility. */
-export const TEMPLATES = Object.freeze({
+/** Areas / domain presets. `label` is derived from `group` + `leaf` below. */
+const RAW_TEMPLATES = {
   'lab-report': Object.freeze({
     id: 'lab-report',
     group: '实验',
-    label: '实验 · 实验报告',
+    leaf: '实验报告',
     summary: '基于真实数据完成实验报告 / 报告 PPT / PDF',
     cardLine: '核对数据可追溯、公式与单位、有效数字、误差分析、图表、结构与引用',
     defaultMaterials: [
@@ -25,7 +25,7 @@ export const TEMPLATES = Object.freeze({
   'experiment-design': Object.freeze({
     id: 'experiment-design',
     group: '实验',
-    label: '实验 · 实验设计',
+    leaf: '实验设计',
     summary: '设计或审核生物/化学/物理实验方案',
     cardLine: '核对变量与控制、重复与对照、单位与器材、操作步骤、安全限制、数据记录与误差来源',
     defaultMaterials: [
@@ -38,7 +38,7 @@ export const TEMPLATES = Object.freeze({
   'experiment-both': Object.freeze({
     id: 'experiment-both',
     group: '实验',
-    label: '实验 · 设计+报告',
+    leaf: '设计+报告',
     summary: '先完成实验设计，再基于真实数据完成报告',
     cardLine: '先核对变量/控制/重复与安全、数据记录；再核对数据可追溯、计算/单位、误差分析、结构/引用、文件模板',
     defaultMaterials: [
@@ -52,7 +52,7 @@ export const TEMPLATES = Object.freeze({
   'mips-design': Object.freeze({
     id: 'mips-design',
     group: 'Logisim 数字电路',
-    label: 'Logisim 数字电路 · MIPS CPU',
+    leaf: 'MIPS CPU',
     summary: '用 Logisim 设计 MIPS CPU（ISA、数据通路、控制与仿真）',
     cardLine: '核对指令子集、寄存器/内存、数据通路/控制、冒险处理、Logisim 元件限制、测试程序/仿真波形、报告',
     defaultMaterials: [
@@ -65,7 +65,7 @@ export const TEMPLATES = Object.freeze({
   'logisim-timer': Object.freeze({
     id: 'logisim-timer',
     group: 'Logisim 数字电路',
-    label: 'Logisim 数字电路 · 码表/计时器',
+    leaf: '码表/计时器',
     summary: '用 Logisim 设计计数、计时或码表等时序电路',
     cardLine: '核对功能规格、计数/计时逻辑、状态机、按键/显示接口、时钟/复位、Logisim 元件限制、仿真波形、报告',
     defaultMaterials: [
@@ -78,7 +78,7 @@ export const TEMPLATES = Object.freeze({
   'logisim-memory': Object.freeze({
     id: 'logisim-memory',
     group: 'Logisim 数字电路',
-    label: 'Logisim 数字电路 · 存储器',
+    leaf: '存储器',
     summary: '用 Logisim 设计 RAM/ROM、寄存器堆或存储接口电路',
     cardLine: '核对容量/地址、读写时序、端口/使能、初始化、Logisim RAM/ROM 元件、仿真波形、报告',
     defaultMaterials: [
@@ -91,7 +91,7 @@ export const TEMPLATES = Object.freeze({
   'logisim-general': Object.freeze({
     id: 'logisim-general',
     group: 'Logisim 数字电路',
-    label: 'Logisim 数字电路 · 通用数字逻辑',
+    leaf: '通用数字逻辑',
     summary: '用 Logisim 设计组合/时序逻辑或小型数字系统',
     cardLine: '核对功能规格、真值表/状态机、元件与连线、时钟/复位、仿真测试、Logisim 元件限制、报告',
     defaultMaterials: [
@@ -103,7 +103,7 @@ export const TEMPLATES = Object.freeze({
   }),
   software: Object.freeze({
     id: 'software',
-    label: '软件/插件/程序',
+    leaf: '软件/插件/程序',
     summary: '修改或实现代码、插件、脚本和程序',
     cardLine: '核对需求、现有代码/测试、依赖与兼容性；不臆造运行结果；交付前验证',
     defaultMaterials: [
@@ -115,7 +115,7 @@ export const TEMPLATES = Object.freeze({
   }),
   drawing: Object.freeze({
     id: 'drawing',
-    label: '图纸/工程',
+    leaf: '图纸/工程',
     summary: '机械、电气或工程图纸/模型的修改与交付',
     cardLine: '核对现有图纸/模型、规范/图框、版本兼容、修改范围、输出格式与检查要求',
     defaultMaterials: [
@@ -128,7 +128,7 @@ export const TEMPLATES = Object.freeze({
   'paper-writing': Object.freeze({
     id: 'paper-writing',
     group: '学术',
-    label: '学术 · 论文/文献综述',
+    leaf: '论文/文献综述',
     summary: '撰写或修改论文、文献综述与研究报告',
     cardLine: '核对研究问题与范围、文献与引用、方法与数据、论证结构、术语与格式规范、原创性边界',
     defaultMaterials: [
@@ -141,7 +141,7 @@ export const TEMPLATES = Object.freeze({
   'research-proposal': Object.freeze({
     id: 'research-proposal',
     group: '学术',
-    label: '学术 · 开题/项目申报',
+    leaf: '开题/项目申报',
     summary: '撰写开题报告、基金/课题/大创项目申报书',
     cardLine: '核对申报指南与截止时间、研究问题/创新点、方法与可行性、预算与团队、格式/字数/匿名要求',
     defaultMaterials: [
@@ -154,7 +154,7 @@ export const TEMPLATES = Object.freeze({
   'thesis-defense': Object.freeze({
     id: 'thesis-defense',
     group: '学术',
-    label: '学术 · 答辩/汇报',
+    leaf: '答辩/汇报',
     summary: '准备答辩、汇报 PPT 与问答',
     cardLine: '核对评审要求与时长、核心贡献与证据、图表与引用、问答预案、页数与排版',
     defaultMaterials: [
@@ -167,7 +167,7 @@ export const TEMPLATES = Object.freeze({
   'data-analysis': Object.freeze({
     id: 'data-analysis',
     group: '数据',
-    label: '数据 · 数据分析/报表',
+    leaf: '数据分析/报表',
     summary: '数据清洗、统计、可视化与经营分析报表',
     cardLine: '核对业务问题与指标口径、字段与数据质量、缺失/异常处理、方法与假设、图表与结论、复现脚本与隐私',
     defaultMaterials: [
@@ -181,7 +181,7 @@ export const TEMPLATES = Object.freeze({
   'math-modeling': Object.freeze({
     id: 'math-modeling',
     group: '数据',
-    label: '数据 · 数学建模',
+    leaf: '数学建模',
     summary: '数学建模、算法仿真与竞赛论文',
     cardLine: '核对赛题与数据、模型假设、求解与验证、敏感性与误差、论文结构与代码附件',
     defaultMaterials: [
@@ -194,7 +194,7 @@ export const TEMPLATES = Object.freeze({
   electronics: Object.freeze({
     id: 'electronics',
     group: '工程',
-    label: '工程 · 电子/嵌入式',
+    leaf: '电子/嵌入式',
     summary: '电路、PCB、单片机、固件与传感器系统',
     cardLine: '核对指标与接口、器件封装与供电、原理图/PCB 规则、时序与驱动、仿真/测试、BOM 与版本',
     defaultMaterials: [
@@ -208,7 +208,7 @@ export const TEMPLATES = Object.freeze({
   mechanical: Object.freeze({
     id: 'mechanical',
     group: '工程',
-    label: '工程 · 机械/CAD',
+    leaf: '机械/CAD',
     summary: '机械零件、装配、工程图与强度/运动仿真',
     cardLine: '核对尺寸与公差、材料与工艺、装配与干涉、载荷与强度、图框与标准、输出格式',
     defaultMaterials: [
@@ -222,7 +222,7 @@ export const TEMPLATES = Object.freeze({
   civil: Object.freeze({
     id: 'civil',
     group: '工程',
-    label: '工程 · 建筑/土木/结构',
+    leaf: '建筑/土木/结构',
     summary: '建筑方案、结构计算、施工图与施工组织',
     cardLine: '核对任务书与规范、方案与计算书、尺寸与荷载、图纸深度与图框、专业协同与版本',
     defaultMaterials: [
@@ -236,7 +236,7 @@ export const TEMPLATES = Object.freeze({
   'business-analysis': Object.freeze({
     id: 'business-analysis',
     group: '商业',
-    label: '商业 · 市场/商业分析',
+    leaf: '市场/商业分析',
     summary: '市场调研、竞品分析、商业计划与咨询报告',
     cardLine: '核对问题与范围、数据来源与时间、客户与竞品证据、测算逻辑与假设、结论与风险、引用',
     defaultMaterials: [
@@ -249,7 +249,7 @@ export const TEMPLATES = Object.freeze({
   'finance-audit': Object.freeze({
     id: 'finance-audit',
     group: '商业',
-    label: '商业 · 财务/审计',
+    leaf: '财务/审计',
     summary: '财务报表分析、预算、审计底稿与估值测算',
     cardLine: '核对主体/期间/准则、报表勾稽、口径与调整、计算与假设、证据与引用、合规与隐私',
     defaultMaterials: [
@@ -263,7 +263,7 @@ export const TEMPLATES = Object.freeze({
   'product-project': Object.freeze({
     id: 'product-project',
     group: '商业',
-    label: '商业 · 产品/项目',
+    leaf: '产品/项目',
     summary: '编写 PRD、原型说明、项目计划与风险管理',
     cardLine: '核对用户与场景、需求优先级、流程与交互、里程碑与依赖、资源与风险、验收与版本范围',
     defaultMaterials: [
@@ -276,7 +276,7 @@ export const TEMPLATES = Object.freeze({
   'contract-review': Object.freeze({
     id: 'contract-review',
     group: '法律',
-    label: '法律 · 合同审查/起草',
+    leaf: '合同审查/起草',
     summary: '审查或起草合同条款、风险提示与修改建议',
     cardLine: '核对主体与授权、交易结构、价款/交付/违约/解除/争议解决、适用法与管辖、缺失冲突条款、依据',
     defaultMaterials: [
@@ -289,7 +289,7 @@ export const TEMPLATES = Object.freeze({
   compliance: Object.freeze({
     id: 'compliance',
     group: '法律',
-    label: '法律 · 合规/隐私',
+    leaf: '合规/隐私',
     summary: '合规检查、数据隐私、审批备案与整改清单',
     cardLine: '核对适用法规与时间点、业务事实、许可与备案、数据与隐私、风险等级、整改清单',
     defaultMaterials: [
@@ -302,7 +302,7 @@ export const TEMPLATES = Object.freeze({
   'lesson-plan': Object.freeze({
     id: 'lesson-plan',
     group: '教学',
-    label: '教学 · 教案/课件',
+    leaf: '教案/课件',
     summary: '编写教案、课件、课程设计或公开课方案',
     cardLine: '核对学段与课标、目标与重难点、教学环节与时长、活动与评价、课件版式、素材与引用',
     defaultMaterials: [
@@ -315,7 +315,7 @@ export const TEMPLATES = Object.freeze({
   'exam-paper': Object.freeze({
     id: 'exam-paper',
     group: '教学',
-    label: '教学 · 出题/试卷',
+    leaf: '出题/试卷',
     summary: '出题、组卷、题库与评分标准',
     cardLine: '核对范围与题型、难度与分值、知识点覆盖、答案与评分、重复或错题、版式',
     defaultMaterials: [
@@ -328,7 +328,7 @@ export const TEMPLATES = Object.freeze({
   translation: Object.freeze({
     id: 'translation',
     group: '内容',
-    label: '内容 · 翻译/本地化',
+    leaf: '翻译/本地化',
     summary: '文档、字幕、界面与营销内容翻译和本地化',
     cardLine: '核对源文与目标语言、受众与风格、术语表、专名与格式、漏译与一致性、审校',
     defaultMaterials: [
@@ -341,7 +341,7 @@ export const TEMPLATES = Object.freeze({
   copywriting: Object.freeze({
     id: 'copywriting',
     group: '内容',
-    label: '内容 · 文案/脚本',
+    leaf: '文案/脚本',
     summary: '文案、短视频脚本、活动内容与栏目策划',
     cardLine: '核对受众与渠道、核心信息、长度与格式、事实与引用、禁用词、版本与 CTA',
     defaultMaterials: [
@@ -354,7 +354,7 @@ export const TEMPLATES = Object.freeze({
   patent: Object.freeze({
     id: 'patent',
     group: '其他',
-    label: '其他 · 专利/检索答复',
+    leaf: '专利/检索答复',
     summary: '专利检索、交底书、权利要求与审查意见答复',
     cardLine: '核对技术方案与交底、权利要求范围、现有技术、说明书支持、附图、期限与答复要求',
     defaultMaterials: [
@@ -367,7 +367,7 @@ export const TEMPLATES = Object.freeze({
   competition: Object.freeze({
     id: 'competition',
     group: '其他',
-    label: '其他 · 竞赛/计划书',
+    leaf: '竞赛/计划书',
     summary: '学科竞赛、创新创业与商业竞赛方案及答辩',
     cardLine: '核对赛道与评分、选题与创新、团队与分工、计划书与 PPT、预算与合规、评审问答',
     defaultMaterials: [
@@ -377,7 +377,14 @@ export const TEMPLATES = Object.freeze({
       { id: 'file-template', label: '文件模板/格式样例（计划书/PPT）', reason: '决定输出外观；没有就按通用格式', status: 'optional' },
     ],
   }),
-})
+}
+
+export const TEMPLATES = Object.freeze(Object.fromEntries(
+  Object.entries(RAW_TEMPLATES).map(([id, tpl]) => [id, Object.freeze({
+    ...tpl,
+    label: tpl.group ? `${tpl.group} · ${tpl.leaf}` : tpl.leaf,
+  })]),
+))
 
 /** Built-in areas shown in the direction menu by default; others stay available via "管理预设…". */
 export const DEFAULT_VISIBLE_TEMPLATE_IDS = Object.freeze([
@@ -393,7 +400,16 @@ export const DEFAULT_VISIBLE_WORKFLOW_IDS = Object.freeze([
   'standard', 'lean', 'consolidate', 'single', 'review',
 ])
 
-/** Shared Git/remote-operation discipline appended to the work workflows. */
+/** Presentation metadata for the direction menu; sent to the client via state. */
+export const TEMPLATE_GROUP_ORDER = Object.freeze([
+  'Logisim 数字电路', '实验', '学术', '数据', '工程', '商业', '法律', '教学', '内容', '其他',
+])
+export const TEMPLATE_ITEM_ORDER = Object.freeze({
+  '实验': Object.freeze(['实验设计', '实验报告', '设计+报告']),
+  'Logisim 数字电路': Object.freeze(['MIPS CPU', '码表/计时器', '存储器', '通用数字逻辑']),
+})
+
+/** Shared Git/remote-operation discipline injected once by prompt assembly. */
 export const GIT_POLICY_LINE = 'Git/远程操作：默认只在本地修改和验证，不自动执行 git commit、git push、打 tag、创建 GitHub Release 或发布 npm。只有用户明确要求“提交/commit”时才提交；明确要求“推送/push”时才先验证再提交并推送；明确要求“发布/release/publish”时才执行发布。用户只说“做一版/修改/加上”等时保持本地改动，不提交、不推送，并在结果中说明改动文件与验证情况。'
 
 /** Independent work/delivery modes. */
@@ -402,28 +418,28 @@ export const WORKFLOWS = Object.freeze({
     id: 'standard',
     label: '默认（不启用工作方式）',
     summary: '不额外套用交付纪律；闲聊/询问直接回答，普通任务按默认方式执行',
-    line: '按用户需求完成并验证；交付前按确认的验收标准自检。' + GIT_POLICY_LINE,
+    line: '按用户需求完成并验证；交付前按确认的验收标准自检。',
     reviewOnly: false,
   }),
   lean: Object.freeze({
     id: 'lean',
     label: '轻量修改（最后补文档）',
     summary: '先改并验证，说明最后统一更新；默认不自动提交或推送',
-    line: '先完成改动与验证；README/DETAIL/CHANGELOG/图纸说明最后一次性局部更新；交付前确认文档与代码/图纸一致。' + GIT_POLICY_LINE,
+    line: '先完成改动与验证；README/DETAIL/CHANGELOG/图纸说明最后一次性局部更新；交付前确认文档与代码/图纸一致。',
     reviewOnly: false,
   }),
   consolidate: Object.freeze({
     id: 'consolidate',
     label: '最终汇编（多轮修改合并）',
     summary: '多轮修改后合并成一份权威文档',
-    line: '每轮只记录简短变更账本（改了什么、为什么、涉及文件/章节、是否已批准）；中间不改写最终文档；最后一轮合并全部已批准修改，清理重复/过期/矛盾版本，统一术语/编号/目录/引用，输出变更摘要和未解决项。' + GIT_POLICY_LINE,
+    line: '每轮只记录简短变更账本（改了什么、为什么、涉及文件/章节、是否已批准）；中间不改写最终文档；最后一轮合并全部已批准修改，清理重复/过期/矛盾版本，统一术语/编号/目录/引用，输出变更摘要和未解决项。',
     reviewOnly: false,
   }),
   single: Object.freeze({
     id: 'single',
     label: '单版交付（只留一个版本）',
     summary: '只保留一个权威版本，就地更新',
-    line: '先确认需求再动手；始终就地修改同一交付文件，不创建 v1/v2/final 等副本（除非用户明确要求）；最终只交付一个权威版本，不重复重写文档。' + GIT_POLICY_LINE,
+    line: '先确认需求再动手；始终就地修改同一交付文件，不创建 v1/v2/final 等副本（除非用户明确要求）；最终只交付一个权威版本，不重复重写文档。',
     reviewOnly: false,
   }),
   review: Object.freeze({

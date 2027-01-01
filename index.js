@@ -27,6 +27,7 @@ import {
   WORKFLOWS, workflowIds, getWorkflow, LEGACY_TEMPLATE_ALIASES,
   isBuiltinTemplate, isBuiltinWorkflow, setCustomTemplates, setCustomWorkflows,
   DEFAULT_VISIBLE_TEMPLATE_IDS, DEFAULT_VISIBLE_WORKFLOW_IDS,
+  TEMPLATE_GROUP_ORDER, TEMPLATE_ITEM_ORDER,
   GIT_POLICY_LINE,
 } from './templates.js'
 
@@ -124,6 +125,8 @@ export const Config = z.object({
     .description('免门禁的会话来源（如 subagent）。'),
   exemptSchedule: z.boolean().default(true)
     .description('自动定时任务交付（source.kind=schedule）的会话自动豁免对齐门禁；不豁免 review 只读门禁。'),
+  remoteGuard: z.boolean().default(false)
+    .description('可选硬门禁（默认关闭）：开启后拦截 shell 工具中的 git push / npm publish / pnpm publish / yarn publish / gh release create；需在当前会话执行 /align remote allow 授权。'),
   sectionOrder: z.number().step(1).default(10420)
     .description('系统提示段的排序值。'),
   storageDir: z.string().default('')
@@ -167,6 +170,7 @@ export function resolveConfig(config = {}) {
     preAlignTools: Array.from(new Set([...OWN_TOOLS, ...stringArray(c.preAlignTools, DEFAULT_PRE_ALIGN_TOOLS)])),
     exemptOrigins: stringArray(c.exemptOrigins, ['subagent']),
     exemptSchedule: c.exemptSchedule !== false,
+    remoteGuard: c.remoteGuard === true,
     storageDir: typeof c.storageDir === 'string' && c.storageDir.trim().length > 0
       ? path.resolve(c.storageDir.trim())
       : path.join(DSH_HOME, 'dsh-align-gate'),
@@ -242,6 +246,10 @@ export function isContinuationText(text) {
 export function buildProtocol(c = {}, opts = {}) {
   const maxQ = c.maxQuestions ?? 4
   const maxO = c.maxOptions ?? 4
+  const listedTemplates = Array.isArray(opts.templates) ? opts.templates : templateIds()
+  const templateList = listedTemplates.length
+    ? listedTemplates.join(' / ')
+    : '（当前没有可见方向；请先在“管理预设…”中启用，或传 "none"）'
   const lines = [
     '# 对齐模式（dsh-align-gate，用户已启用）',
     '',
@@ -253,7 +261,7 @@ export function buildProtocol(c = {}, opts = {}) {
     `3. 用户确认复述后：材料门禁关闭时直接返回 started 并自动放行（不再弹开工确认卡）；材料门禁开启时先返回 confirmed，调用 ${TOOL_MATERIALS}（stage=pre）完成材料检查，材料就绪/跳过/按假设继续后自动放行（未检查会被 ${TOOL_QUESTIONS}/${TOOL_START} 拒绝）。放行之后：有会影响做法的决策点时，先调用 ${TOOL_QUESTIONS} 提交 1–${maxQ} 道题（每题 2–${maxO} 个选项；推荐项放第一位并在标签末尾加 “(推荐)”；需要多选时 multi_select=true；可带 detail；卡片会自动附加“开工确认”题）。没有真正的决策点则直接执行，不要调用 ${TOOL_START}，也不要再让用户确认一次。`,
     '4. 已放行（status=started 或 direct_start）后直接执行，不要重复提问；新任务、换交付物或重大变更需重新对齐。用户确认范围内的小步骤不必再问。',
     `5. 用户说“继续”等延续消息时不必重新复述，也不要调用 ${TOOL_START} 重复确认；任务已放行，直接继续执行即可。新的任务仍需重新对齐。`,
-    `6. 方向与工作方式是独立的：方向（${TOOL_RESTATE} 的 template 字段）可选 ${(Array.isArray(opts.templates) ? opts.templates : templateIds()).join(' / ')}，用户可用 /align area 或输入框旁“方向”下拉设置；工作方式由会话 workflow 独立控制（standard / lean / consolidate / single / review），用户可用 /align workflow 或“方式”下拉设置。若用户已选固定方向/方式，先沿用，不要静默覆盖；方向为 auto 时必须在 template 显式选择 id 或 none 并说明理由。方向只追加精简检查清单和默认材料清单，不替代用户需求。`,
+    `6. 方向与工作方式是独立的：方向（${TOOL_RESTATE} 的 template 字段）可选 ${templateList}，用户可用 /align area 或输入框旁“方向”下拉设置；工作方式由会话 workflow 独立控制（standard / lean / consolidate / single / review），用户可用 /align workflow 或“方式”下拉设置。若用户已选固定方向/方式，先沿用，不要静默覆盖；方向为 auto 时必须在 template 显式选择 id 或 none 并说明理由。方向只追加精简检查清单和默认材料清单，不替代用户需求。`,
     `7. ${GIT_POLICY_LINE}`,
     '## 门禁',
     `- 未放行前，除只读工具与对齐工具（${OWN_TOOLS.join('、')}、ask_user_question）外，其它工具会被引擎拒绝；被拒时不要重试同一调用，按提示先对齐。`,
@@ -389,6 +397,8 @@ export function apply(ctx, config = {}) {
   let customWorkflows = []
   let visibleBuiltinTemplates = [...DEFAULT_VISIBLE_TEMPLATE_IDS]
   let visibleBuiltinWorkflows = [...DEFAULT_VISIBLE_WORKFLOW_IDS]
+  let hiddenCustomTemplates = []
+  let hiddenCustomWorkflows = []
   let needsMigrationSave = false
 
   function freshState() {
@@ -521,7 +531,15 @@ export function apply(ctx, config = {}) {
     if (!label) return { error: 'label（方向名称）不能为空' }
     if (!summary) return { error: 'summary（方向说明）不能为空' }
     if (!cardLine) return { error: 'cardLine（检查点）不能为空' }
-    const group = clipText(strField(src.group), 40)
+    let group = clipText(strField(src.group), 40)
+    if (!group) {
+      const at = label.indexOf(' · ')
+      if (at > 0) {
+        const prefix = clipText(label.slice(0, at), 40)
+        const rest = label.slice(at + 3).trim()
+        if (prefix && rest) group = prefix
+      }
+    }
     const rawMaterials = Array.isArray(src.defaultMaterials) ? src.defaultMaterials : []
     if (rawMaterials.length > cfg.maxMaterialItems) return { error: `默认材料最多 ${cfg.maxMaterialItems} 项（这次 ${rawMaterials.length} 项）` }
     const defaultMaterials = []
@@ -582,39 +600,102 @@ export function apply(ctx, config = {}) {
     return builtinIdsOfKind(kind).filter((id) => wanted.has(id))
   }
 
-  /** Strict API validation: only known built-in ids are accepted. */
-  function strictVisibleBuiltins(kind, list) {
-    if (!Array.isArray(list)) return null
-    const allowed = new Set(builtinIdsOfKind(kind))
-    if (list.some((id) => typeof id !== 'string' || !allowed.has(id))) return null
-    const wanted = new Set(list)
-    return builtinIdsOfKind(kind).filter((id) => wanted.has(id))
+  /** Lenient load normalization for custom-preset hide flags. */
+  function sanitizeHiddenCustom(rawList, customList) {
+    if (!Array.isArray(rawList)) return null
+    const ids = (customList || []).map((item) => item.id)
+    const wanted = new Set(rawList.filter((id) => typeof id === 'string'))
+    return ids.filter((id) => wanted.has(id))
   }
 
-  function setVisibleBuiltins(kind, list, reset = false) {
-    const normalized = reset ? defaultVisibleOfKind(kind) : strictVisibleBuiltins(kind, list)
-    if (!normalized) return { ok: false, reason: 'invalid-visibility', detail: '可见性列表只能包含当前内置预设 id' }
-    if (kind === 'template') visibleBuiltinTemplates = normalized
-    else visibleBuiltinWorkflows = normalized
+  /** Strict API validation: any currently registered preset id is accepted. */
+  function strictVisiblePresetIds(kind, list) {
+    if (!Array.isArray(list)) return null
+    const all = kind === 'template' ? templateIds() : workflowIds()
+    const allowed = new Set(all)
+    if (list.some((id) => typeof id !== 'string' || !allowed.has(id))) return null
+    const wanted = new Set(list)
+    return all.filter((id) => wanted.has(id))
+  }
+
+  function setVisiblePresets(kind, list, reset = false) {
+    const all = kind === 'template' ? templateIds() : workflowIds()
+    const normalized = reset ? defaultVisibleOfKind(kind) : strictVisiblePresetIds(kind, list)
+    if (!normalized) return { ok: false, reason: 'invalid-visibility', detail: '可见性列表只能包含当前预设 id' }
+    const builtinIds = builtinIdsOfKind(kind)
+    const builtinSet = new Set(builtinIds)
+    const customIds = all.filter((id) => !builtinSet.has(id))
+    if (kind === 'template') {
+      if (reset) {
+        visibleBuiltinTemplates = normalized
+        hiddenCustomTemplates = []
+      } else {
+        const wanted = new Set(normalized)
+        visibleBuiltinTemplates = builtinIds.filter((id) => wanted.has(id))
+        hiddenCustomTemplates = customIds.filter((id) => !wanted.has(id))
+      }
+    } else if (reset) {
+      visibleBuiltinWorkflows = normalized
+      hiddenCustomWorkflows = []
+    } else {
+      const wanted = new Set(normalized)
+      visibleBuiltinWorkflows = builtinIds.filter((id) => wanted.has(id))
+      hiddenCustomWorkflows = customIds.filter((id) => !wanted.has(id))
+    }
     savePresetsFile()
     return { ok: true }
   }
 
-  /** Visible built-in ids plus all custom ids. Hidden means menu/ prompt only, not invalid. */
+  /** Visible built-in ids plus visible custom ids. Hidden means menu/prompt only, not invalid. */
   function visibleTemplateIds() {
     const visible = new Set(visibleBuiltinTemplates)
+    const hidden = new Set(hiddenCustomTemplates)
     return templateIds().filter((id) => {
       const tpl = getTemplate(id)
-      return !tpl || tpl.custom === true || visible.has(id)
+      if (!tpl) return false
+      return tpl.custom === true ? !hidden.has(id) : visible.has(id)
     })
   }
 
   function visibleWorkflowIds() {
     const visible = new Set(visibleBuiltinWorkflows)
+    const hidden = new Set(hiddenCustomWorkflows)
     return workflowIds().filter((id) => {
       const wf = getWorkflow(id)
-      return !wf || wf.custom === true || visible.has(id)
+      if (!wf) return false
+      return wf.custom === true ? !hidden.has(id) : visible.has(id)
     })
+  }
+
+  function visibleTemplateListText(sep = ' / ') {
+    const ids = visibleTemplateIds()
+    return ids.length ? ids.join(sep) : '（当前没有可见方向；请先在“管理预设…”中启用）'
+  }
+
+  function visibleWorkflowListText(sep = ' / ') {
+    const ids = visibleWorkflowIds()
+    return ids.length ? ids.join(sep) : '（当前没有可见工作方式；请先在“管理预设…”中启用）'
+  }
+
+  function templateIsHidden(id) {
+    const tpl = getTemplate(id)
+    if (!tpl) return false
+    return tpl.custom === true ? hiddenCustomTemplates.includes(id) : !visibleBuiltinTemplates.includes(id)
+  }
+
+  function workflowIsHidden(id) {
+    const wf = getWorkflow(id)
+    if (!wf) return false
+    return wf.custom === true ? hiddenCustomWorkflows.includes(id) : !visibleBuiltinWorkflows.includes(id)
+  }
+
+  /** Hidden presets cannot be newly selected; the current session selection stays valid. */
+  function templateSelectable(id, sid) {
+    return !!getTemplate(id) && (!templateIsHidden(id) || id === sessionTemplate(sid))
+  }
+
+  function workflowSelectable(id, sid) {
+    return !!getWorkflow(id) && (!workflowIsHidden(id) || id === sessionWorkflow(sid))
   }
 
   function savePresetsFile() {
@@ -622,12 +703,16 @@ export function apply(ctx, config = {}) {
       fs.mkdirSync(cfg.storageDir, { recursive: true })
       const tmp = presetsFile + '.tmp'
       fs.writeFileSync(tmp, JSON.stringify({
-        version: 2,
+        version: 3,
         templates: customTemplates,
         workflows: customWorkflows,
         visibleBuiltins: {
           templates: visibleBuiltinTemplates,
           workflows: visibleBuiltinWorkflows,
+        },
+        hiddenCustom: {
+          templates: hiddenCustomTemplates,
+          workflows: hiddenCustomWorkflows,
         },
       }), 'utf8')
       fs.renameSync(tmp, presetsFile)
@@ -643,6 +728,8 @@ export function apply(ctx, config = {}) {
     const workflows = []
     visibleBuiltinTemplates = [...DEFAULT_VISIBLE_TEMPLATE_IDS]
     visibleBuiltinWorkflows = [...DEFAULT_VISIBLE_WORKFLOW_IDS]
+    hiddenCustomTemplates = []
+    hiddenCustomWorkflows = []
     if (raw && typeof raw === 'object') {
       for (const item of Array.isArray(raw.templates) ? raw.templates : []) {
         if (templates.length >= MAX_CUSTOM_PRESETS) break
@@ -661,6 +748,13 @@ export function apply(ctx, config = {}) {
         if (savedTemplates) visibleBuiltinTemplates = savedTemplates
         if (savedWorkflows) visibleBuiltinWorkflows = savedWorkflows
       }
+      const savedHidden = raw.hiddenCustom && typeof raw.hiddenCustom === 'object' ? raw.hiddenCustom : null
+      if (savedHidden) {
+        const hiddenTemplates = sanitizeHiddenCustom(savedHidden.templates, templates)
+        const hiddenWorkflows = sanitizeHiddenCustom(savedHidden.workflows, workflows)
+        if (hiddenTemplates) hiddenCustomTemplates = hiddenTemplates
+        if (hiddenWorkflows) hiddenCustomWorkflows = hiddenWorkflows
+      }
     }
     customTemplates = templates
     customWorkflows = workflows
@@ -675,6 +769,10 @@ export function apply(ctx, config = {}) {
     }
     if (at >= 0) list[at] = preset
     else list.push(preset)
+    if (at < 0) {
+      if (kind === 'template') hiddenCustomTemplates = hiddenCustomTemplates.filter((id) => id !== preset.id)
+      else hiddenCustomWorkflows = hiddenCustomWorkflows.filter((id) => id !== preset.id)
+    }
     if (kind === 'template') customTemplates = list
     else customWorkflows = list
     syncPresetRegistry()
@@ -710,10 +808,12 @@ export function apply(ctx, config = {}) {
       if (isBuiltinTemplate(id)) return { ok: false, reason: 'builtin-readonly', detail: `内置方向 "${id}" 不可删除` }
       if (!customTemplates.some((tpl) => tpl.id === id)) return { ok: false, reason: 'not-found', detail: `未找到自定义方向 "${id}"` }
       customTemplates = customTemplates.filter((tpl) => tpl.id !== id)
+      hiddenCustomTemplates = hiddenCustomTemplates.filter((hiddenId) => hiddenId !== id)
     } else {
       if (isBuiltinWorkflow(id)) return { ok: false, reason: 'builtin-readonly', detail: `内置工作方式 "${id}" 不可删除` }
       if (!customWorkflows.some((wf) => wf.id === id)) return { ok: false, reason: 'not-found', detail: `未找到自定义工作方式 "${id}"` }
       customWorkflows = customWorkflows.filter((wf) => wf.id !== id)
+      hiddenCustomWorkflows = hiddenCustomWorkflows.filter((hiddenId) => hiddenId !== id)
     }
     syncPresetRegistry()
     savePresetsFile()
@@ -1010,6 +1110,7 @@ export function apply(ctx, config = {}) {
     if (wf.reviewOnly) {
       lines.push('只评审模式：只读分析并给出问题/建议；不要修改文件或执行修改命令。引擎会拦截副作用工具。')
     }
+    lines.push(GIT_POLICY_LINE)
     lines.push('当前对齐关闭：不会弹复述卡、问题卡或材料检查；以上规则作为工作方式和检查清单生效。')
     return lines.join('\n')
   }
@@ -1058,7 +1159,7 @@ export function apply(ctx, config = {}) {
     if (templateDefault) {
       extras.push(`## 当前会话默认模板\n${templateDefault.label}（${templateDefault.id}）：${templateDefault.summary}。\n检查点：${templateDefault.cardLine}。\n这是用户已选择的会话默认模板；除非用户明确要求改用其他模板或不用模板，否则 align_restate 应使用它。若认为明显不适用，先向用户说明并请求确认，不要静默覆盖。`)
     } else if (templatePref === TEMPLATE_AUTO) {
-      extras.push(`## 当前会话模板：由模型建议\n用户选择“不确定，由模型建议”。请根据任务在 ${TOOL_RESTATE} 的 template 字段显式选择最合适的内置模板（${visibleTemplateIds().join(' / ')}）或 "${TEMPLATE_NONE}"，并在复述卡里用一句白话说明为什么选它。不能省略 template；若仍不确定，先问用户。`)
+      extras.push(`## 当前会话模板：由模型建议\n用户选择“不确定，由模型建议”。请根据任务在 ${TOOL_RESTATE} 的 template 字段显式选择最合适的内置模板（${visibleTemplateListText(' / ')}）或 "${TEMPLATE_NONE}"，并在复述卡里用一句白话说明为什么选它。不能省略 template；若仍不确定，先问用户。`)
     }
     const workflowText = workflowPromptText(sid)
     if (workflowText) extras.push(workflowText)
@@ -1285,12 +1386,15 @@ export function apply(ctx, config = {}) {
         template = ''
       } else if (requestedTemplate) {
         const requested = getTemplate(requestedTemplate)
-        if (!requested) return reply('bad_arguments', `未知方向 "${requestedTemplate}"；可用：${visibleTemplateIds().join('、')}，或传 "${TEMPLATE_NONE}"。`)
+        if (!requested) return reply('bad_arguments', `未知方向 "${requestedTemplate}"；可用：${visibleTemplateListText('、')}，或传 "${TEMPLATE_NONE}"。`)
+        if (!templateSelectable(requested.id, sid)) {
+          return reply('bad_arguments', `方向 "${requested.id}" 当前已隐藏，不能新选；请先在“管理预设…”中启用，或改用可见方向/"${TEMPLATE_NONE}"。`)
+        }
         template = requested.id
       } else {
         const pref = templatePreference(sid)
         if (pref === TEMPLATE_AUTO) {
-          return reply('bad_arguments', `当前会话模板设为“由模型建议”：请在本次 align_restate 的 template 字段显式选择 ${visibleTemplateIds().join('、')} 或 "${TEMPLATE_NONE}"，并在复述卡里说明理由；不能省略。`)
+          return reply('bad_arguments', `当前会话模板设为“由模型建议”：请在本次 align_restate 的 template 字段显式选择 ${visibleTemplateListText('、')} 或 "${TEMPLATE_NONE}"，并在复述卡里说明理由；不能省略。`)
         }
         template = pref
       }
@@ -1909,6 +2013,32 @@ export function apply(ctx, config = {}) {
     }
   }, 'align-gate: session events')
 
+  function remoteGuardDenial(exec, sid) {
+    if (!cfg.remoteGuard) return ''
+    if (sid && state.sessions?.[sid]?.remoteAllowed === true) return ''
+    const name = String(exec?.name || '').toLowerCase()
+    if (!['pwsh', 'powershell', 'bash', 'shell', 'terminal', 'cmd', 'zsh', 'sh'].includes(name)) return ''
+    const args = exec?.arguments
+    let command = ''
+    if (typeof args === 'string') command = args
+    else if (args && typeof args === 'object') {
+      for (const key of ['command', 'cmd', 'script']) {
+        if (typeof args[key] === 'string') command += '\n' + args[key]
+      }
+    }
+    if (!command) return ''
+    const checks = [
+      [/\bgit\b[^\n;&|]*\bpush\b/i, 'git push'],
+      [/\bnpm(?:\.cmd)?\s+publish\b/i, 'npm publish'],
+      [/\bpnpm\s+publish\b/i, 'pnpm publish'],
+      [/\byarn\s+publish\b/i, 'yarn publish'],
+      [/\bgh\s+release\s+create\b/i, 'gh release create'],
+    ]
+    const hit = checks.find(([re]) => re.test(command))
+    if (!hit) return ''
+    return `远程操作硬门禁（remoteGuard）已启用：当前会话未授权执行 ${hit[1]}，命令已被拦截。请让用户在当前会话执行 "/align remote allow" 授权后再执行；或由用户在插件配置中关闭 remoteGuard。这是门禁策略，不是工具故障，不要重试同一命令。`
+  }
+
   ctx.effect(() => {
     const allowed = new Set(cfg.preAlignTools)
     for (const own of OWN_TOOLS) allowed.add(own)
@@ -1922,6 +2052,8 @@ export function apply(ctx, config = {}) {
       const agent = exec?.agent
       if (!agent) return undefined
       const sid = sidOf(agent)
+      const remoteDenied = remoteGuardDenial(exec, sid)
+      if (remoteDenied) return remoteDenied
       if (!sid) return undefined
       const workflow = getWorkflow(sessionWorkflow(sid))
       if (workflow?.reviewOnly) {
@@ -1983,9 +2115,11 @@ export function apply(ctx, config = {}) {
     const st = (state.sessions?.[sid]?.stats) || {}
     const n = (key) => Number(st[key]) || 0
     const card = state.sessions?.[sid]?.card
+    const remoteAllowed = state.sessions?.[sid]?.remoteAllowed === true
     const lines = [
       `对齐模式：${modeLabel(sid)}；当前：${phase}`,
       `材料门禁：${materialsLabel(sid)}；方向：${templatePreferenceLabel(sid)}；方式：${workflowLabel(sid)}`,
+      `远程硬门禁：${cfg.remoteGuard ? `开（本会话${remoteAllowed ? '已授权' : '未授权，/align remote allow 授权'}）` : '关（默认）'}`,
       `需求卡：${card ? `已保存（约 ${renderCardBlock(card, '').length} 字）` : '无'}`,
       `本会话统计：复述 ${n('restatements')} 次（确认 ${n('restateConfirmed')}）· 问题批次 ${n('questionBatches')}（${n('questionsAsked')} 题）· 开工确认 ${n('gateStarts')} 次 · 修改 ${n('revisions')} 次 · 直接开始 ${n('directStarts')} 次 · 取消 ${n('cancels')} 次 · 材料检查 ${n('materialChecks')} 次（请求补充 ${n('materialRequests')} 次）`,
       '更多：/align stats 查看双口径 token 统计；/align standard 查看成果验收标准',
@@ -2035,13 +2169,17 @@ export function apply(ctx, config = {}) {
     const shown = visibleTemplateIds()
     const hiddenCount = templateIds().length - shown.length
     const lines = ['方向/阶段（显式选择；不按关键词猜测）：']
-    for (const id of shown) {
-      const tpl = getTemplate(id)
-      if (!tpl) continue
-      lines.push(`- ${tpl.id} — ${tpl.label}${tpl.custom ? '（自定义）' : ''}：${tpl.summary}`)
-      lines.push(`  检查点：${tpl.cardLine}`)
+    if (!shown.length) {
+      lines.push('- （当前没有可见方向；请先在“管理预设…”中勾选至少一个，或使用 auto / none。）')
+    } else {
+      for (const id of shown) {
+        const tpl = getTemplate(id)
+        if (!tpl) continue
+        lines.push(`- ${tpl.id} — ${tpl.label}${tpl.custom ? '（自定义）' : ''}：${tpl.summary}`)
+        lines.push(`  检查点：${tpl.cardLine}`)
+      }
     }
-    if (hiddenCount > 0) lines.push(`（另有 ${hiddenCount} 个内置方向已隐藏，可在输入框旁“方向”菜单的“管理预设…”中勾选显示；仍可用 /align area <id> 显式选择。）`)
+    if (hiddenCount > 0) lines.push(`（另有 ${hiddenCount} 个预设已隐藏，可在输入框旁“方向”菜单的“管理预设…”中勾选显示；仍可用 /align area <id> 显式选择。）`)
     lines.push(`当前方向：${current}`)
     lines.push('用法：/align area <id>（或兼容的 /align template <id>）设为会话默认；/align area delete <id> 删除自定义方向；auto 表示“由模型建议”；none 清除。新增/编辑/显示设置在输入框旁“方向”菜单的“管理预设…”。模型可在 align_restate 的 template 中显式指定（仅方向，不改变工作方式）。')
     return lines.join('\n')
@@ -2051,13 +2189,17 @@ export function apply(ctx, config = {}) {
     const shown = visibleWorkflowIds()
     const hiddenCount = workflowIds().length - shown.length
     const lines = ['工作方式（显式选择；与方向独立）：']
-    for (const id of shown) {
-      const wf = getWorkflow(id)
-      if (!wf) continue
-      lines.push(`- ${wf.id} — ${wf.label}${wf.custom ? '（自定义）' : ''}：${wf.summary}`)
-      lines.push(`  要求：${wf.line}`)
+    if (!shown.length) {
+      lines.push('- （当前没有可见工作方式；请先在“管理预设…”中勾选至少一个，或使用 /align workflow <id> 显式选择。）')
+    } else {
+      for (const id of shown) {
+        const wf = getWorkflow(id)
+        if (!wf) continue
+        lines.push(`- ${wf.id} — ${wf.label}${wf.custom ? '（自定义）' : ''}：${wf.summary}`)
+        lines.push(`  要求：${wf.line}`)
+      }
     }
-    if (hiddenCount > 0) lines.push(`（另有 ${hiddenCount} 个内置工作方式已隐藏，可在输入框旁“方式”菜单的“管理预设…”中勾选显示；仍可用 /align workflow <id> 显式选择。）`)
+    if (hiddenCount > 0) lines.push(`（另有 ${hiddenCount} 个工作方式已隐藏，可在输入框旁“方式”菜单的“管理预设…”中勾选显示；仍可用 /align workflow <id> 显式选择。）`)
     lines.push(`当前工作方式：${workflowLabel(sid)}`)
     lines.push('用法：/align workflow <id> 设置；/align workflow delete <id> 删除自定义工作方式；新增/编辑/显示设置在输入框旁“方式”菜单的“管理预设…”。关闭对齐时，非标准方式仍会注入系统提示（只评审会触发只读工具门禁）。')
     return lines.join('\n')
@@ -2164,6 +2306,15 @@ export function apply(ctx, config = {}) {
     const scheduleExempt = align === 'on' && isScheduleExempt(sid)
     const visibleTemplates = new Set(currentVisibleOfKind('template'))
     const visibleWorkflows = new Set(currentVisibleOfKind('workflow'))
+    const hiddenTemplates = new Set(hiddenCustomTemplates)
+    const hiddenWorkflows = new Set(hiddenCustomWorkflows)
+    const templateLeaf = (tpl) => {
+      if (typeof tpl?.leaf === 'string' && tpl.leaf) return tpl.leaf
+      if (tpl?.group && typeof tpl?.label === 'string' && tpl.label.startsWith(tpl.group + ' · ')) {
+        return tpl.label.slice(tpl.group.length + 3)
+      }
+      return typeof tpl?.label === 'string' ? tpl.label : ''
+    }
     let phase = 'off'
     if (align === 'on') {
       phase = scheduleExempt
@@ -2181,11 +2332,13 @@ export function apply(ctx, config = {}) {
       phase,
       template: templatePreference(sid) || null,
       workflow: sessionWorkflow(sid),
+      templateGroupOrder: TEMPLATE_GROUP_ORDER,
+      templateItemOrder: TEMPLATE_ITEM_ORDER,
       workflows: workflowIds().map((id) => {
         const wf = getWorkflow(id)
         return {
           id: wf.id, label: wf.label, summary: wf.summary, custom: wf.custom === true,
-          visible: wf.custom === true || visibleWorkflows.has(wf.id),
+          visible: wf.custom === true ? !hiddenWorkflows.has(wf.id) : visibleWorkflows.has(wf.id),
           ...(wf.custom ? { line: wf.line, reviewOnly: wf.reviewOnly === true } : {}),
         }
       }),
@@ -2193,7 +2346,8 @@ export function apply(ctx, config = {}) {
         const tpl = getTemplate(id)
         return {
           id: tpl.id, label: tpl.label, summary: tpl.summary, group: tpl.group || null, custom: tpl.custom === true,
-          visible: tpl.custom === true || visibleTemplates.has(tpl.id),
+          leaf: templateLeaf(tpl),
+          visible: tpl.custom === true ? !hiddenTemplates.has(tpl.id) : visibleTemplates.has(tpl.id),
           ...(tpl.custom ? { cardLine: tpl.cardLine, defaultMaterials: tpl.defaultMaterials } : {}),
         }
       }),
@@ -2341,6 +2495,12 @@ export function apply(ctx, config = {}) {
         respond(400, { ok: false, reason: 'invalid-template' })
         return
       }
+      const requestedTpl = (requested !== 'none' && requested !== TEMPLATE_AUTO && !LEGACY_TEMPLATE_ALIASES[requested])
+        ? getTemplate(requested) : null
+      if (requestedTpl && !templateSelectable(requestedTpl.id, sessionId)) {
+        respond(400, { ok: false, reason: 'hidden-template' })
+        return
+      }
       let agent
       try { agent = ctx.agents?.get?.(sessionId) } catch { agent = undefined }
       if (!agent || !agent.session) {
@@ -2393,8 +2553,13 @@ export function apply(ctx, config = {}) {
         respond(400, { ok: false, reason: 'missing-sessionId' })
         return
       }
-      if (!getWorkflow(requested)) {
+      const requestedWf = getWorkflow(requested)
+      if (!requestedWf) {
         respond(400, { ok: false, reason: 'invalid-workflow' })
+        return
+      }
+      if (!workflowSelectable(requestedWf.id, sessionId)) {
+        respond(400, { ok: false, reason: 'hidden-workflow' })
         return
       }
       let agent
@@ -2503,7 +2668,7 @@ export function apply(ctx, config = {}) {
       const data = await readPresetPost(req, res)
       if (!data) return
       const reset = data.payload.reset === true
-      const saved = setVisibleBuiltins(data.kind, data.payload.visible, reset)
+      const saved = setVisiblePresets(data.kind, data.payload.visible, reset)
       if (!saved.ok) {
         data.respond(400, { ok: false, reason: saved.reason, detail: saved.detail || '' })
         return
@@ -2550,8 +2715,8 @@ export function apply(ctx, config = {}) {
   ctx.effect(() => {
     const dispose = ctx.commands.register({
       name: 'align',
-      description: '对齐模式：先复述需求并确认，再问清方向，最后放行执行。用法：/align [on|off|status|stats|standard|reset|default on|off|materials on|off|reset|status|area [id|auto|none|delete <id>]|template [id|auto|none]|workflow [id|delete <id>]]',
-      input: { hint: '[on|off|status|stats|standard|reset|default on|off|materials on|off|reset|status|area [id|auto|none|delete <id>]|template [id|auto|none]|workflow [id|delete <id>]]' },
+      description: '对齐模式：先复述需求并确认，再问清方向，最后放行执行。用法：/align [on|off|status|stats|standard|reset|default on|off|materials on|off|reset|status|remote [allow|revoke|status]|area [id|auto|none|delete <id>]|template [id|auto|none]|workflow [id|delete <id>]]',
+      input: { hint: '[on|off|status|stats|standard|reset|default on|off|materials on|off|reset|status|remote [allow|revoke|status]|area [id|auto|none|delete <id>]|template [id|auto|none]|workflow [id|delete <id>]]' },
       handler: async ({ agent, rawInput }) => {
         try {
           const sid = typeof agent?.session?.id === 'string' ? agent.session.id : ''
@@ -2603,7 +2768,10 @@ export function apply(ctx, config = {}) {
               return { kind: 'success', text: `“${arg}”是旧模板名，已迁移为工作方式 ${workflowLabel(sid)}（方向未指定）。\n${statusText(sid)}` }
             }
             const tpl = getTemplate(arg)
-            if (!tpl) return { kind: 'error', text: `未知方向 "${arg}"。可用：${visibleTemplateIds().join('、')}；查看全部用 /align area` }
+            if (!tpl) return { kind: 'error', text: `未知方向 "${arg}"。可用：${visibleTemplateListText('、')}；查看全部用 /align area` }
+            if (!templateSelectable(tpl.id, sid)) {
+              return { kind: 'error', text: `方向 "${tpl.id}" 当前已隐藏，不能新选；请先在“管理预设…”中勾选启用，或用 /align area 查看可见方向。` }
+            }
             s.template = tpl.id
             s.updatedAt = Date.now()
             saveState()
@@ -2620,7 +2788,10 @@ export function apply(ctx, config = {}) {
               return { kind: 'success', text: `已删除自定义工作方式 "${id}"，相关会话默认引用已清理。\n${statusText(sid)}` }
             }
             const wf = getWorkflow(arg)
-              if (!wf) return { kind: 'error', text: `未知工作方式 "${arg}"。可用：${visibleWorkflowIds().join('、')}` }
+              if (!wf) return { kind: 'error', text: `未知工作方式 "${arg}"。可用：${visibleWorkflowListText('、')}` }
+            if (!workflowSelectable(wf.id, sid)) {
+              return { kind: 'error', text: `工作方式 "${wf.id}" 当前已隐藏，不能新选；请先在“管理预设…”中勾选启用，或用 /align workflow 查看可见方式。` }
+            }
             const s = ensureSession()
             s.workflow = wf.id
             s.updatedAt = Date.now()
@@ -2636,10 +2807,35 @@ export function apply(ctx, config = {}) {
             const effective = setMaterialsMode(sid, arg, agent.session)
             return { kind: 'success', text: `材料门禁已${effective === 'on' ? '开启' : '关闭'}${arg === 'reset' ? '（回到配置默认）' : '（会话覆盖）'}。\n${statusText(sid)}` }
           }
+          if (cmd === 'remote') {
+            const arg = String(parts[1] || '').toLowerCase()
+            const s = ensureSession()
+            if (arg === 'allow') {
+              s.remoteAllowed = true
+              s.updatedAt = Date.now()
+              saveState()
+              return { kind: 'success', text: '已授权本会话执行远程操作（git push / npm publish / pnpm publish / yarn publish / gh release create）。使用 /align remote revoke 撤销；/align reset 也会清除。' }
+            }
+            if (arg === 'revoke') {
+              delete s.remoteAllowed
+              s.updatedAt = Date.now()
+              saveState()
+              return { kind: 'success', text: '已撤销本会话的远程操作授权。' }
+            }
+            if (arg === '' || arg === 'status') {
+              return {
+                kind: 'success',
+                text: `远程硬门禁：${cfg.remoteGuard ? '开' : '关'}；本会话授权：${s.remoteAllowed === true ? '已授权' : '未授权'}。` +
+                  (cfg.remoteGuard ? '开启时 shell 工具中的 git push / npm publish / pnpm publish / yarn publish / gh release create 会被拦截，需 /align remote allow 授权。' : '配置关闭时不拦截（默认）。'),
+              }
+            }
+            return { kind: 'error', text: '用法：/align remote [allow|revoke|status]' }
+          }
           if (cmd === 'reset') {
             const s = ensureSession()
             delete s.mode
             delete s.scheduleExempt
+            delete s.remoteAllowed
             s.updatedAt = Date.now()
             if (modeOf(sid) === 'on') lockSession(sid, agent.session)
             else live.delete(sid)
@@ -2654,7 +2850,7 @@ export function apply(ctx, config = {}) {
             syncAllAgents()
             return { kind: 'success', text: `全局默认已设为${state.defaultMode === 'on' ? '开启' : '关闭'}（未设置会话覆盖的会话生效）。\n${statusText(sid)}` }
           }
-          return { kind: 'error', text: '用法：/align [on|off|status|stats|standard|reset|default on|off|materials on|off|reset|status|area [id|auto|none|delete <id>]|template [id|auto|none]|workflow [id|delete <id>]]（不带参数＝切换本会话开关）' }
+          return { kind: 'error', text: '用法：/align [on|off|status|stats|standard|reset|default on|off|materials on|off|reset|status|remote [allow|revoke|status]|area [id|auto|none|delete <id>]|template [id|auto|none]|workflow [id|delete <id>]]（不带参数＝切换本会话开关）' }
         } catch (error) {
           return { kind: 'error', text: `对齐模式操作失败：${error?.message || error}` }
         }
