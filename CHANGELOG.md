@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0
+
+- Add 19 professional direction presets: academic (paper/literature review, proposal/grant, thesis defense), data (analysis/report, math modeling), engineering (electronics/embedded, mechanical/CAD, civil/structural), business (market/business analysis, finance/audit, product/project), legal (contract review/drafting, compliance/privacy), teaching (lesson plan/slides, exam paper), content (translation/localization, copywriting/scripts), and other (patent, competition).
+- Add per-profile built-in preset visibility: `presets.json` v2 stores `visibleBuiltins`; the menu lists 16 directions by default (the original 9 plus paper, data analysis, electronics, mechanical, civil, business analysis, contract review) and all workflows, while the other 12 directions stay hidden until enabled. Hidden presets are omitted from menus, `/align area` listings and model prompt lists, but remain valid ids for existing sessions and explicit selection.
+- Client: rename the manager to “管理预设…” and add a built-in preset checkbox section (“全部显示” / “恢复默认”, visible count), while keeping custom CRUD. New route `POST /dsh-align-gate/presets/visibility`; state now includes `visible` per preset.
+- Tests/docs: add visibility/default tests (35 passing), update both READMEs and DETAIL documents, and bump the version to 0.15.0.
+
 ## 0.14.3
 
 - Prepare for npm distribution: remove `private: true`, keep package name `dsh-align-gate`, and update Chinese/English README distribution and installation sections to list both the GitHub repository and the npm package.

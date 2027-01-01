@@ -34,9 +34,9 @@ The plugin never calls a model itself. Everything is a deterministic state machi
 ### Directions and workflows
 
 - Directions and workflows are independent and freely combinable; set them via the composer menus or `/align area` and `/align workflow`.
-- **Directions** (`template` field): experiments (report / design / design+report), Logisim digital circuits (MIPS CPU / timer / memory / general logic), software/plugins, drawings/engineering; plus “model suggests” and “no direction”. Each adds a short checklist and default material list.
+- **Directions** (`template` field): 28 built-ins — the original experiments (report / design / design+report), Logisim digital circuits (MIPS CPU / timer / memory / general logic), software/plugins, drawings/engineering; plus academic (paper/literature review, proposal/grant, thesis defense), data (analysis/report, math modeling), engineering (electronics/embedded, mechanical/CAD, civil/structural), business (market/business analysis, finance/audit, product/project), legal (contract review/drafting, compliance/privacy), teaching (lesson plan/slides, exam paper), content (translation/localization, copywriting/scripts), and other (patent/search & response, competition/proposal). The menu shows 16 by default (the original 9 plus paper, data analysis, electronics, mechanical, civil, business analysis, contract review); the other 12 can be enabled under “Manage presets…”. Plus “model suggests” and “no direction”. Each adds a short checklist and default material list.
 - **Workflows**: `standard` (default, no extra delivery discipline), `lean` (docs updated once at the end), `consolidate` (final consolidation of multi-round changes), `single` (one authoritative version only), `review` (hard read-only). `standard` is the light default; `review` is the read-only heavy mode.
-- **Custom presets**: “Manage custom…” in each menu opens a dialog to create/edit/delete custom directions and workflows; built-ins are read-only. Custom presets live in `$DSH_HOME/dsh-align-gate/presets.json`, are shared across sessions, and survive restarts. See [Known limitations](#known-limitations) for fields and v1 limits.
+- **Preset management**: “Manage presets…” in each menu opens a dialog to create/edit/delete custom directions and workflows and to toggle which built-in presets appear in the menu (with “Show all” / “Restore defaults”). Hidden means omitted from the menu and the model's selectable-direction list; it does not delete the preset or affect existing sessions, and `/align area <id>` still accepts it. Custom presets and built-in visibility live in `$DSH_HOME/dsh-align-gate/presets.json`, are shared across sessions, and survive restarts. See [Known limitations](#known-limitations) for fields and v1 limits.
 
 ### Gates and safety
 
@@ -174,7 +174,7 @@ States:
 - Outside click, Esc, scroll or resize closes menus; submenus open to the left/right based on available space
 - Opening focuses the first item; ↑/↓ move between items; Esc closes a submenu first, then the menu
 - At `<=720px` the trigger hides the “Direction/Workflow” label and keeps only the current value
-- “Manage custom…” opens a dialog with Direction/Workflow tabs, a custom list (edit/delete) and a form; delete asks for browser confirmation, errors show server validation text, and Esc/backdrop close is disabled while busy
+- “Manage presets…” opens a dialog with Direction/Workflow tabs, a built-in visibility section (checkbox shows the preset in the menu; “Show all” / “Restore defaults”; visible count), a custom list (edit/delete) and a form; delete asks for browser confirmation, errors show server validation text, and Esc/backdrop close is disabled while busy
 
 #### Write routes
 
@@ -184,6 +184,7 @@ States:
 | Select direction | `POST /dsh-align-gate/template` | `{sessionId, template: "<id>"\|"auto"\|"none"}` |
 | Select workflow | `POST /dsh-align-gate/workflow` | `{sessionId, workflow: "standard"\|"lean"\|"consolidate"\|"single"\|"review"}` |
 | Save/delete custom preset | `POST /dsh-align-gate/presets/save`, `POST /dsh-align-gate/presets/delete` | `{sessionId, kind, preset}` / `{sessionId, kind, id}` |
+| Show/hide built-in presets | `POST /dsh-align-gate/presets/visibility` | `{sessionId, kind, visible: ["<builtin-id>", ...]}` or `{sessionId, kind, reset: true}` |
 
 All write routes:
 
@@ -212,8 +213,8 @@ When alignment is off:
 `GET /dsh-align-gate/state?sessionId=...` is read-only and polled about every 2.5 s. It returns non-sensitive fields:
 
 - Mode/phase: `mode`, `materialsMode`, `phase` (`off|waiting|restated|open|materials|exempt`), `gateOpen`, `restated`, `pending` (`pre|mid|null`), `scheduleExempt`
-- Selection: `template` (direction id / `auto` / null), `templates` (summary, `group`, `custom`; custom entries also include `cardLine` and `defaultMaterials`)
-- Workflow: `workflow`, `workflows` (summary, `custom`; custom entries also include `line` and `reviewOnly`)
+- Selection: `template` (direction id / `auto` / null), `templates` (summary, `group`, `custom`, `visible`; custom entries also include `cardLine` and `defaultMaterials`)
+- Workflow: `workflow`, `workflows` (summary, `custom`, `visible`; custom entries also include `line` and `reviewOnly`)
 
 No conversation, material or card text is returned. Controls are disabled without `sessionId`; failures show “上次操作失败，请重试” in the title.
 
@@ -303,7 +304,7 @@ Edit the `align-gate` row config in `cordis.patch.yml` or use the plugin detail/
 ### Custom presets and data
 
 - v1 custom presets support create/edit/delete only through the dialog/HTTP routes; no import/export, standalone config editor, or ID rename on edit
-- Built-ins are immutable; max 50 custom items per kind; invalid legacy entries in `presets.json` are skipped on load
+- Built-ins are immutable and can only be shown/hidden via the dialog/route; max 50 custom items per kind; invalid legacy entries in `presets.json` are skipped on load
 
 ## Development / test
 

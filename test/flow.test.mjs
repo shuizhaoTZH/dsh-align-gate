@@ -8,7 +8,7 @@ import {
   apply, resolveConfig, cleanLabel, isContinuationText, buildProtocol, Config, copyLegacyStorage,
   LABELS, MATERIALS_LABELS, TOOL_RESTATE, TOOL_QUESTIONS, TOOL_START, TOOL_MATERIALS,
   GATE_QUESTION_ID, RESTATE_QUESTION_ID, MATERIALS_QUESTION_ID, STATE_ROUTE, TOGGLE_ROUTE, TEMPLATE_ROUTE, WORKFLOW_ROUTE,
-  PRESET_SAVE_ROUTE, PRESET_DELETE_ROUTE,
+  PRESET_SAVE_ROUTE, PRESET_DELETE_ROUTE, PRESET_VISIBILITY_ROUTE,
 } from '../index.js'
 import { getTemplate, templateIds, getWorkflow } from '../templates.js'
 
@@ -547,7 +547,7 @@ test('GET /dsh-align-gate/state returns a minimal switch snapshot and rejects ba
     return { answers: [] }
   }
   const h = makeHarness({ answer })
-  assert.equal(h.routes.length, 6)
+  assert.equal(h.routes.length, 7)
   const route = h.routes.find((entry) => entry.path === STATE_ROUTE)
   assert.ok(route)
   assert.equal(route.kind, 'exact')
@@ -613,10 +613,13 @@ test('client bundle registers the composer status/switch slot', () => {
   assert.match(source, /\/dsh-align-gate\/workflow/)
   assert.match(source, /\/dsh-align-gate\/presets\/save/)
   assert.match(source, /\/dsh-align-gate\/presets\/delete/)
-  assert.match(source, /管理自定义/)
+  assert.match(source, /\/dsh-align-gate\/presets\/visibility/)
+  assert.match(source, /管理预设/)
   assert.match(source, /dag-picker/)
   assert.match(source, /dag-submenu/)
-  assert.match(source, /groupOrder = \["Logisim 数字电路", "实验"\]/)
+  assert.match(source, /groupOrder = \["Logisim 数字电路", "实验", "学术", "数据", "工程", "商业", "法律", "教学", "内容", "其他"\]/)
+  assert.match(source, /visible !== false/)
+  assert.match(source, /dag-builtin-item/)
   assert.match(source, /createPortal/)
   assert.match(source, /createPortal\(menuNode, document\.body\)/)
   assert.equal(/setDraft|inputActions|runCommand/.test(source), false)
@@ -1156,7 +1159,7 @@ test('custom preset CRUD: create/edit/delete areas and workflows, built-ins prot
   const h2 = makeHarness({ dir: h.dir })
   assert.equal(getTemplate('my-lab').label, '我的实验流程 v2')
   assert.equal(getWorkflow('audit-only').reviewOnly, true)
-  assert.equal(h2.routes.length, 6)
+  assert.equal(h2.routes.length, 7)
 
   // Delete custom template: removed from registry/state and session default reference cleared.
   r = await call(PRESET_DELETE_ROUTE, { sessionId: 's1', kind: 'template', id: 'my-lab' })
@@ -1174,6 +1177,106 @@ test('custom preset CRUD: create/edit/delete areas and workflows, built-ins prot
   assert.equal(readPresetsFile().workflows.length, 0)
   r = await call(PRESET_DELETE_ROUTE, { sessionId: 's1', kind: 'workflow', id: 'audit-only' })
   assert.equal(r.code, 404)
+})
+
+test('built-in preset visibility hides extra entries from menus/prompts, persists, and keeps hidden ids selectable', async () => {
+  const h = makeHarness()
+  const callPost = async (routePath, body) => {
+    const route = h.routes.find((entry) => entry.path === routePath)
+    assert.ok(route, `route ${routePath} registered`)
+    const res = {
+      code: 0,
+      headers: {},
+      body: '',
+      writeHead(code, headers) { this.code = code; this.headers = headers || {} },
+      end(chunk) { this.body = chunk === undefined ? '' : String(chunk) },
+    }
+    const req = {
+      method: 'POST',
+      url: routePath,
+      headers: { 'content-type': 'application/json', 'x-dsh-align-gate': '1' },
+      async *[Symbol.asyncIterator]() {
+        if (body !== undefined) yield Buffer.from(JSON.stringify(body))
+      },
+    }
+    await route.handler(req, res)
+    return { ...res, json: res.body ? JSON.parse(res.body) : null }
+  }
+  const getStateFor = async (harness) => {
+    const route = harness.routes.find((entry) => entry.path === STATE_ROUTE)
+    const res = {
+      code: 0,
+      headers: {},
+      body: '',
+      writeHead(code, headers) { this.code = code; this.headers = headers || {} },
+      end(chunk) { this.body = chunk === undefined ? '' : String(chunk) },
+    }
+    await route.handler({ method: 'GET', url: STATE_ROUTE + '?sessionId=s1' }, res)
+    return JSON.parse(res.body)
+  }
+  const readPresetsFile = () => JSON.parse(fs.readFileSync(path.join(h.dir, 'presets.json'), 'utf8'))
+  const byId = (state, id) => state.templates.find((tpl) => tpl.id === id)
+
+  let state = await getStateFor(h)
+  assert.deepEqual(state.templates.map((tpl) => tpl.id), templateIds())
+  assert.equal(byId(state, 'lab-report').visible, true)
+  assert.equal(byId(state, 'paper-writing').visible, true)
+  assert.equal(byId(state, 'research-proposal').visible, false)
+  assert.equal(byId(state, 'thesis-defense').visible, false)
+  assert.equal(state.templates.filter((tpl) => tpl.visible).length, 16)
+  assert.equal(state.templates.filter((tpl) => !tpl.visible).length, 12)
+  assert.equal(state.workflows.every((wf) => wf.visible === true), true)
+
+  // Default prompt lists only the visible built-ins; hidden presets are omitted.
+  assert.match(h.section.text({ session: h.session }), /paper-writing/)
+  assert.doesNotMatch(h.section.text({ session: h.session }), /research-proposal/)
+
+  const visibleIds = state.templates.filter((tpl) => tpl.visible).map((tpl) => tpl.id)
+  let r = await callPost(PRESET_VISIBILITY_ROUTE, {
+    sessionId: 's1', kind: 'template', visible: [...visibleIds, 'research-proposal'],
+  })
+  assert.equal(r.code, 200)
+  assert.equal(byId(r.json.state, 'research-proposal').visible, true)
+  const presetsFile = readPresetsFile()
+  assert.equal(presetsFile.version, 2)
+  assert.ok(presetsFile.visibleBuiltins.templates.includes('research-proposal'))
+  assert.match(h.section.text({ session: h.session }), /research-proposal/, 'newly enabled preset appears without reload')
+
+  // Hide a default-visible preset: it disappears from the visible prompt list.
+  const withoutPaper = r.json.state.templates.filter((tpl) => tpl.visible).map((tpl) => tpl.id).filter((id) => id !== 'paper-writing')
+  r = await callPost(PRESET_VISIBILITY_ROUTE, { sessionId: 's1', kind: 'template', visible: withoutPaper })
+  assert.equal(r.code, 200)
+  assert.equal(byId(r.json.state, 'paper-writing').visible, false)
+  assert.doesNotMatch(h.section.text({ session: h.session }), /paper-writing/)
+
+  // Hidden built-ins stay valid ids: the command still selects them and the card uses them.
+  const cmd = h.commands.get('align')
+  const selected = await cmd.handler({ agent: h.agent, rawInput: 'area paper-writing' })
+  assert.equal(selected.kind, 'success')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(h.dir, 'state.json'), 'utf8')).sessions.s1.template, 'paper-writing')
+
+  // Persisted across plugin reload (new apply on the same storage dir).
+  const h2 = makeHarness({ dir: h.dir })
+  const reloaded = await getStateFor(h2)
+  assert.equal(byId(reloaded, 'paper-writing').visible, false)
+  assert.equal(byId(reloaded, 'research-proposal').visible, true)
+
+  // Invalid visibility input is rejected without changing saved state.
+  r = await callPost(PRESET_VISIBILITY_ROUTE, { sessionId: 's1', kind: 'template', visible: ['not-a-preset'] })
+  assert.equal(r.code, 400)
+  assert.equal(r.json.reason, 'invalid-visibility')
+  r = await callPost(PRESET_VISIBILITY_ROUTE, { sessionId: 's1', kind: 'workflow', visible: ['standard'] })
+  assert.equal(r.code, 200)
+  assert.equal(r.json.state.workflows.find((wf) => wf.id === 'lean').visible, false)
+
+  // Reset restores both kinds to their defaults.
+  r = await callPost(PRESET_VISIBILITY_ROUTE, { sessionId: 's1', kind: 'template', reset: true })
+  assert.equal(r.code, 200)
+  assert.equal(byId(r.json.state, 'paper-writing').visible, true)
+  assert.equal(byId(r.json.state, 'research-proposal').visible, false)
+  r = await callPost(PRESET_VISIBILITY_ROUTE, { sessionId: 's1', kind: 'workflow', reset: true })
+  assert.equal(r.code, 200)
+  assert.equal(r.json.state.workflows.every((wf) => wf.visible === true), true)
 })
 
 test('scheduled deliveries auto-exempt alignment; real user message restores the gate; review stays read-only', async () => {

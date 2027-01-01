@@ -34,6 +34,7 @@ window.__ModuleLoader__.load({
     const WORKFLOW_ROUTE = "/dsh-align-gate/workflow";
     const PRESET_SAVE_ROUTE = "/dsh-align-gate/presets/save";
     const PRESET_DELETE_ROUTE = "/dsh-align-gate/presets/delete";
+    const PRESET_VISIBILITY_ROUTE = "/dsh-align-gate/presets/visibility";
     const POLL_MS = 2500;
     const CLICK_REFRESH_MS = [250, 800, 1600];
     const STYLE_ATTR = "dsh-align-gate";
@@ -133,6 +134,14 @@ window.__ModuleLoader__.load({
 
     function deletePreset(sessionId, kind, id) {
       return postPreset(PRESET_DELETE_ROUTE, sessionId, { kind, id });
+    }
+
+    function setPresetVisibility(sessionId, kind, visible, reset) {
+      return postPreset(
+        PRESET_VISIBILITY_ROUTE,
+        sessionId,
+        reset ? { kind, reset: true } : { kind, visible }
+      );
     }
 
     function alignStateText(state) {
@@ -350,8 +359,9 @@ window.__ModuleLoader__.load({
 
     /**
      * Direction picker: top-level rows plus hover/focus flyout submenus for
-     * grouped areas (Logisim 数字电路, 实验). Only the current short label is
-     * shown on the trigger, so the composer toolbar stays compact.
+     * grouped areas (Logisim 数字电路, 实验, academic/data/engineering/...).
+     * Only the current short label is shown on the trigger, so the composer
+     * toolbar stays compact.
      */
     function DirectionMenu(props) {
       const menu = usePopupMenu();
@@ -441,7 +451,7 @@ window.__ModuleLoader__.load({
               props.onManage();
             },
           },
-          React.createElement("span", { className: "dag-mi-label" }, "管理自定义…")
+          React.createElement("span", { className: "dag-mi-label" }, "管理预设…")
         ));
       }
       const portalReady = !!createPortal && typeof document !== "undefined" && !!document.body;
@@ -523,7 +533,7 @@ window.__ModuleLoader__.load({
               props.onManage();
             },
           },
-          React.createElement("span", { className: "dag-mi-label" }, "管理自定义…")
+          React.createElement("span", { className: "dag-mi-label" }, "管理预设…")
         ));
       }
       const menuNode = menu.open
@@ -566,7 +576,8 @@ window.__ModuleLoader__.load({
 
     /** Build the grouped direction rows from the state payload. */
     function buildDirectionRows(templates, state) {
-      const list = Array.isArray(templates) ? templates : [];
+      const all = Array.isArray(templates) ? templates : [];
+      const list = all.filter((tpl) => tpl.visible !== false);
       const modeOn = state && state.mode === "on";
       const rows = [
         { kind: "item", id: "none", label: "不指定方向", summary: "不套用方向/阶段模板" },
@@ -580,7 +591,7 @@ window.__ModuleLoader__.load({
         },
         { kind: "sep" },
       ];
-      const groupOrder = ["Logisim 数字电路", "实验"];
+      const groupOrder = ["Logisim 数字电路", "实验", "学术", "数据", "工程", "商业", "法律", "教学", "内容", "其他"];
       const itemOrder = {
         "实验": ["实验设计", "实验报告", "设计+报告"],
         "Logisim 数字电路": ["MIPS CPU", "码表/计时器", "存储器", "通用数字逻辑"],
@@ -627,7 +638,13 @@ window.__ModuleLoader__.load({
         && state.template !== "auto" && state.template !== "none"
         && !list.some((tpl) => tpl.id === state.template)
       ) {
-        rows.push({ kind: "item", id: state.template, label: state.template, summary: "未知方向 id" });
+        const current = all.find((tpl) => tpl.id === state.template);
+        rows.push({
+          kind: "item",
+          id: state.template,
+          label: current ? current.label : state.template,
+          summary: current ? (current.summary || "当前方向") : "未知方向 id",
+        });
       }
       return rows;
     }
@@ -669,6 +686,7 @@ window.__ModuleLoader__.load({
         network: "网络请求失败",
         "missing-sessionId": "缺少会话标识",
         "invalid-kind": "类型不合法",
+        "invalid-visibility": "显示设置不合法",
       };
       return map[reason] || reason || "操作失败";
     }
@@ -778,6 +796,88 @@ window.__ModuleLoader__.load({
 
       const source = kind === "template" ? (props.templates || []) : (props.workflows || []);
       const customItems = source.filter((item) => item.custom === true);
+      const builtinItems = source.filter((item) => item.custom !== true);
+      const visibleBuiltinCount = builtinItems.filter((item) => item.visible !== false).length;
+      const changeVisibility = async (visibleIds, reset) => {
+        if (busy) return;
+        setBusy("visibility");
+        setError("");
+        const result = await setPresetVisibility(props.sessionId, kind, visibleIds, reset === true);
+        setBusy("");
+        if (!result.ok) {
+          setError(presetErrorMessage(result.reason));
+          return;
+        }
+        if (result.state && typeof props.onState === "function") props.onState(result.state);
+      };
+      const setBuiltinVisible = (item, visible) => {
+        const nextVisible = builtinItems.filter((x) => x.visible !== false).map((x) => x.id);
+        const index = nextVisible.indexOf(item.id);
+        if (visible && index < 0) nextVisible.push(item.id);
+        if (!visible && index >= 0) nextVisible.splice(index, 1);
+        return changeVisibility(nextVisible, false);
+      };
+      const builtinNodes = [];
+      let lastGroup = "";
+      for (const item of builtinItems) {
+        if (kind === "template") {
+          const group = item.group || splitTemplateLabel(item.label).group || "未分组";
+          if (group !== lastGroup) {
+            builtinNodes.push(React.createElement("div", { key: "builtin-group-" + group, className: "dag-builtin-group" }, group));
+            lastGroup = group;
+          }
+        }
+        const leaf = kind === "template" ? (splitTemplateLabel(item.label).leaf || item.label) : item.label;
+        builtinNodes.push(React.createElement(
+          "label",
+          { key: "builtin-" + item.id, className: "dag-builtin-item", title: item.summary || item.label },
+          React.createElement("input", {
+            type: "checkbox",
+            checked: item.visible !== false,
+            disabled: busy !== "",
+            onChange: (ev) => setBuiltinVisible(item, ev.target.checked),
+          }),
+          React.createElement(
+            "span",
+            { className: "dag-builtin-text" },
+            React.createElement("span", { className: "dag-builtin-label" }, leaf),
+            React.createElement("span", { className: "dag-builtin-id" }, item.id)
+          )
+        ));
+      }
+      const builtinSection = React.createElement(
+        "div",
+        { className: "dag-builtin-list" },
+        React.createElement(
+          "div",
+          { className: "dag-builtin-head" },
+          React.createElement("div", { className: "dag-manage-section-title" }, "内置预设（勾选后显示在菜单）"),
+          React.createElement(
+            "div",
+            { className: "dag-builtin-actions" },
+            React.createElement("button", {
+              type: "button",
+              className: "dag-mini-btn",
+              disabled: busy !== "" || visibleBuiltinCount === builtinItems.length,
+              onClick: () => changeVisibility(builtinItems.map((x) => x.id), false),
+            }, "全部显示"),
+            React.createElement("button", {
+              type: "button",
+              className: "dag-mini-btn",
+              disabled: busy !== "",
+              onClick: () => changeVisibility(null, true),
+            }, "恢复默认")
+          )
+        ),
+        React.createElement(
+          "div",
+          { className: "dag-builtin-hint" },
+          "已显示 " + visibleBuiltinCount + " / " + builtinItems.length + "；隐藏只影响菜单和模型可选方向，已有会话不受影响。"
+        ),
+        builtinNodes.length > 0
+          ? builtinNodes
+          : React.createElement("div", { className: "dag-manage-empty" }, "没有内置预设")
+      );
       const field = (label, control, hint) => React.createElement(
         "label",
         { className: "dag-field" },
@@ -805,6 +905,7 @@ window.__ModuleLoader__.load({
       const list = React.createElement(
         "div",
         { className: "dag-manage-list" },
+        builtinSection,
         React.createElement("div", { className: "dag-manage-section-title" }, "我的自定义项"),
         customItems.length === 0
           ? React.createElement("div", { className: "dag-manage-empty" }, "还没有自定义项。填写右侧表单即可新增。")
@@ -880,7 +981,7 @@ window.__ModuleLoader__.load({
             className: "dag-modal",
             role: "dialog",
             "aria-modal": "true",
-            "aria-label": "管理自定义方向与工作方式",
+            "aria-label": "管理方向与工作方式",
             onKeyDown: (ev) => {
               if (ev.key === "Escape") {
                 ev.stopPropagation();
@@ -893,7 +994,7 @@ window.__ModuleLoader__.load({
           React.createElement(
             "div",
             { className: "dag-modal-head" },
-            React.createElement("span", { className: "dag-modal-title" }, "管理自定义方向与工作方式"),
+            React.createElement("span", { className: "dag-modal-title" }, "管理方向与工作方式"),
             React.createElement("button", { type: "button", className: "dag-modal-close", disabled: busy !== "", onClick: () => { if (typeof props.onClose === "function") props.onClose(); }, "aria-label": "关闭" }, "×")
           ),
           React.createElement(
@@ -908,7 +1009,7 @@ window.__ModuleLoader__.load({
             list,
             formBlock
           ),
-          React.createElement("div", { className: "dag-modal-foot" }, "内置方向和内置工作方式不可编辑或删除；自定义项保存在本地 presets.json，所有会话共享。")
+          React.createElement("div", { className: "dag-modal-foot" }, "内置预设不可编辑或删除，只能勾选是否在菜单显示；自定义项和显示设置保存在本地 presets.json，所有会话共享。")
         )
       );
       return portalReady ? createPortal(modal, document.body) : modal;
@@ -996,11 +1097,12 @@ window.__ModuleLoader__.load({
       else if (state.template) {
         templateDisplay = currentTemplate ? splitTemplateLabel(currentTemplate.label).leaf : state.template;
       }
+      const visibleWorkflows = availableWorkflows.filter((wf) => wf.visible !== false);
       const workflowOptions = stateKnown
         ? [
-          ...availableWorkflows,
-          ...(state.workflow && !availableWorkflows.some((wf) => wf.id === state.workflow)
-            ? [{ id: state.workflow, label: state.workflow, summary: "" }]
+          ...visibleWorkflows,
+          ...(state.workflow && !visibleWorkflows.some((wf) => wf.id === state.workflow)
+            ? [availableWorkflows.find((wf) => wf.id === state.workflow) || { id: state.workflow, label: state.workflow, summary: "" }]
             : []),
         ]
         : [];
@@ -1189,6 +1291,18 @@ window.__ModuleLoader__.load({
       ".dag-manage-section-title{font-weight:700;opacity:.85;margin:0 0 6px;font-size:.95em}",
       ".dag-manage-list,.dag-manage-form{min-width:0}",
       ".dag-manage-empty{opacity:.65;line-height:1.5;padding:6px 0}",
+      ".dag-builtin-list{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.28))}",
+      ".dag-builtin-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}",
+      ".dag-builtin-head .dag-manage-section-title{margin-bottom:0}",
+      ".dag-builtin-actions{display:flex;gap:4px;flex:none}",
+      ".dag-builtin-hint{opacity:.62;font-size:.88em;line-height:1.4;margin:4px 0 6px}",
+      ".dag-builtin-group{font-size:.88em;font-weight:700;opacity:.62;margin:7px 0 2px}",
+      ".dag-builtin-item{display:flex;align-items:flex-start;gap:6px;padding:3px 4px;border-radius:6px;cursor:pointer}",
+      ".dag-builtin-item:hover{background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.08))}",
+      ".dag-builtin-item input[type='checkbox']{margin:2px 0 0;flex:none;accent-color:var(--dsw-alias-button-info-fill,#3b82f6)}",
+      ".dag-builtin-text{display:flex;flex-direction:column;min-width:0;gap:0}",
+      ".dag-builtin-label{line-height:1.35;overflow-wrap:anywhere}",
+      ".dag-builtin-id{opacity:.55;font-size:.86em;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".dag-manage-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.28));border-radius:8px;margin-bottom:5px}",
       ".dag-manage-item[data-editing='true']{border-color:var(--dsw-alias-brand-primary,currentColor)}",
       ".dag-manage-item-text{display:flex;flex-direction:column;min-width:0;gap:1px}",

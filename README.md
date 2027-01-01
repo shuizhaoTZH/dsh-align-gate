@@ -34,9 +34,9 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 ### 方向与工作方式
 
 - 方向和方式相互独立，可自由组合；通过输入框旁菜单或 `/align area`、`/align workflow` 设置。
-- **方向**（`template` 字段）：内置实验（报告/设计/设计+报告）、Logisim 数字电路（MIPS CPU/码表计时器/存储器/通用逻辑）、软件/插件/程序、图纸/工程；另有“由模型建议”和“不指定方向”。每个方向附带简短检查点和默认材料清单。
+- **方向**（`template` 字段）：内置 28 个方向——原有实验（报告/设计/设计+报告）、Logisim 数字电路（MIPS CPU/码表计时器/存储器/通用逻辑）、软件/插件/程序、图纸/工程；新增学术（论文/文献综述、开题/项目申报、答辩/汇报）、数据（数据分析/报表、数学建模）、工程（电子/嵌入式、机械/CAD、建筑/土木/结构）、商业（市场/商业分析、财务/审计、产品/项目）、法律（合同审查/起草、合规/隐私）、教学（教案/课件、出题/试卷）、内容（翻译/本地化、文案/脚本）、其他（专利/检索答复、竞赛/计划书）。默认菜单显示 16 个（原有 9 个 + 论文、数据分析、电子/嵌入式、机械/CAD、建筑/土木、市场/商业分析、合同审查），其余 12 个内置方向在“管理预设…”中勾选启用。另有“由模型建议”和“不指定方向”。每个方向附带简短检查点和默认材料清单。
 - **工作方式**：`standard` 默认（不启用工作方式）、`lean` 轻量修改（最后补文档）、`consolidate` 最终汇编（多轮合并）、`single` 单版交付（只留一个版本）、`review` 只评审（不改文件）。`standard` 是默认轻量模式；`review` 才是只读重模式。
-- **自定义预设**：从菜单“管理自定义…”打开弹窗，可新增、编辑、删除自定义方向与工作方式；内置项只读。自定义预设保存在 `$DSH_HOME/dsh-align-gate/presets.json`，所有会话共享、重启保留。字段与第一版限制见[已知限制](#已知限制)。
+- **预设管理**：从菜单“管理预设…”打开弹窗，可新增、编辑、删除自定义方向与工作方式，也可勾选内置预设是否显示在菜单（支持“全部显示/恢复默认”）。隐藏只影响菜单和模型可选方向清单，不删除预设、不影响已有会话，仍可用 `/align area <id>` 指定。自定义项和内置显示设置保存在 `$DSH_HOME/dsh-align-gate/presets.json`，所有会话共享、重启保留。字段与第一版限制见[已知限制](#已知限制)。
 
 ### 门禁与安全
 
@@ -174,7 +174,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 - 点击外部、按 Esc、滚动或调整窗口大小会关闭菜单；子菜单根据右侧空间自动向左/右展开
 - 打开菜单时焦点进入第一项，↑/↓ 在菜单项间移动；Esc 先收起子菜单，再关闭菜单
 - 窄屏（`<=720px`）隐藏触发器的“方向/方式”小标签，只保留当前值
-- “管理自定义…”打开弹窗，包含“方向 / 工作方式”页签、自定义列表（编辑/删除）和表单；删除前浏览器确认，错误直接显示服务端校验信息，操作中禁用遮罩/Esc 关闭
+- “管理预设…”打开弹窗，包含“方向 / 工作方式”页签、内置预设勾选区（勾选后显示在菜单，支持“全部显示/恢复默认”，并显示当前可见数量）、自定义列表（编辑/删除）和表单；删除前浏览器确认，错误直接显示服务端校验信息，操作中禁用遮罩/Esc 关闭
 
 #### 写入接口
 
@@ -184,6 +184,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 | 选择方向 | `POST /dsh-align-gate/template` | `{sessionId, template: "<id>"\|"auto"\|"none"}` |
 | 选择工作方式 | `POST /dsh-align-gate/workflow` | `{sessionId, workflow: "standard"\|"lean"\|"consolidate"\|"single"\|"review"}` |
 | 保存/删除自定义预设 | `POST /dsh-align-gate/presets/save`、`POST /dsh-align-gate/presets/delete` | `{sessionId, kind, preset}` / `{sessionId, kind, id}` |
+| 显示/隐藏内置预设 | `POST /dsh-align-gate/presets/visibility` | `{sessionId, kind, visible: ["<builtin-id>", ...]}` 或 `{sessionId, kind, reset: true}` |
 
 所有写入接口：
 
@@ -212,8 +213,8 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 `GET /dsh-align-gate/state?sessionId=...` 为只读接口，约 2.5 秒轮询。返回以下非敏感字段：
 
 - 模式/阶段：`mode`、`materialsMode`、`phase`（`off|waiting|restated|open|materials|exempt`）、`gateOpen`、`restated`、`pending`（`pre|mid|null`）、`scheduleExempt`
-- 选择：`template`（方向 id / `auto` / null）、`templates`（含 summary、`group`、`custom`；自定义项额外含 `cardLine` 与 `defaultMaterials`）
-- 工作方式：`workflow`、`workflows`（含 summary、`custom`；自定义项额外含 `line` 与 `reviewOnly`）
+- 选择：`template`（方向 id / `auto` / null）、`templates`（含 summary、`group`、`custom`、`visible`；自定义项额外含 `cardLine` 与 `defaultMaterials`）
+- 工作方式：`workflow`、`workflows`（含 summary、`custom`、`visible`；自定义项额外含 `line` 与 `reviewOnly`）
 
 不返回对话、材料或卡片正文。无 `sessionId` 时控件禁用；操作失败时标题提示“上次操作失败，请重试”。
 
@@ -303,7 +304,7 @@ DSH 的 Host 插件（带可选的 Web 客户端 UI）：在动手之前，先�
 ### 自定义与数据
 
 - 自定义预设第一版只支持通过弹窗/HTTP 路由增删改；不支持导入导出、独立配置编辑器页面或编辑时改 ID
-- 内置方向/工作方式不可编辑或删除；每类最多 50 个自定义项；`presets.json` 中不合法的旧条目加载时会被忽略
+- 内置方向/工作方式不可编辑或删除，只能通过弹窗/路由勾选是否显示；每类最多 50 个自定义项；`presets.json` 中不合法的旧条目加载时会被忽略
 
 ## 开发 / 测试
 
