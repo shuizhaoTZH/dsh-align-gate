@@ -9,7 +9,7 @@
 - Hidden presets can no longer be newly selected via `/align area`, `/align workflow`, POST routes or an explicit `align_restate.template`; an existing session's current selection remains valid. API routes return `hidden-template` / `hidden-workflow` with 400.
 - Add optional `remoteGuard` config (default `false`): a tool guard that blocks shell-tool command text containing `git push`, `npm publish`, `pnpm publish`, `yarn publish` or `gh release create` until the session runs `/align remote allow`; `/align remote revoke` and `/align reset` clear the authorization. It matches command text only and does not cover non-shell execution paths.
 - Add a choice-question-card preview image (`docs/images/scope-question-card.png`) and move all preview images out of a single section into their matching feature sections (restatement flow, directions/workflows, questions, preset dialog) in both READMEs.
-- Tests/docs updated; 39 tests passing. Version bumped to 0.17.0.
+- Release notes prepared in `docs/RELEASE-0.17.0.md`; npm 0.17.0 published. Tests/docs updated; 39 tests passing. Version bumped to 0.17.0.
 
 ## 0.16.0
 
